@@ -1,0 +1,12 @@
+# Node & Frontend
+node_modules/
+dist/
+.DS_Store
+
+# Python & API
+vlrggapi/venv/
+vlrggapi/__pycache__/
+*.pyc
+
+# Local Environment
+.env
