@@ -437,6 +437,23 @@ app.get("/api/players/:id", async (req: Request, res: Response) => {
   }
 });
 
+// Login-Endpunkt
+app.post("/api/login", (req: Request, res: Response) => {
+  const { name } = req.body;
+  
+  if (!name || typeof name !== "string" || name.trim().length === 0) {
+    return res.status(400).json({ error: "Name erforderlich" });
+  }
+  
+  const userName = name.trim();
+  console.log(`Login für: ${userName}`);
+  
+  res.json({ 
+    status: "ok", 
+    name: userName 
+  });
+});
+
 // Error-Handling für ungültige Routen
 app.get("/api/teams/:id/matches", async (req: Request, res: Response) => {
   try {
