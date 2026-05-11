@@ -9,18 +9,9 @@ import { PlayerDetailView } from "./views/PlayerDetailView";
 
 function App() {
   const [health, setHealth] = useState<"loading" | "online" | "offline">("loading");
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    const saved = localStorage.getItem("theme");
-    if (saved) return saved === "dark";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
   const [userName, setUserName] = useState<string | null>(() => {
     return localStorage.getItem("userName");
   });
-
-  useEffect(() => {
-    localStorage.setItem("theme", isDarkMode ? "dark" : "light");
-  }, [isDarkMode]);
 
   useEffect(() => {
     if (userName) {
@@ -37,9 +28,9 @@ function App() {
   }, []);
 
   return (
-    <div className={isDarkMode ? "dark" : ""}>
+    <div className="dark">
       <div className="min-h-screen transition-colors duration-500 bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-white font-sans flex flex-col">
-        <Header isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} health={health} userName={userName} onLogin={setUserName} onLogout={() => setUserName(null)} />
+        <Header health={health} userName={userName} onLogin={setUserName} onLogout={() => setUserName(null)} />
         <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-12">
           <Routes>
             <Route path="/" element={<HomeView />} />

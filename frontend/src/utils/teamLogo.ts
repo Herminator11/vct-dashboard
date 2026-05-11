@@ -47,14 +47,10 @@ export const getTeamLogoPath = (apiTeamName: string | undefined, apiLogoUrl?: st
     return `/logos/teams/${safeAbbr}.png`;
   }
 
-  console.log(`🔍 [Logo-Check] Kein lokales Bild für: "${apiTeamName}". Die API lieferte als Logo-URL:`, apiLogoUrl);
-
   // API Fallback
   if (apiLogoUrl && apiLogoUrl.length > 5 && !apiLogoUrl.includes("vlr.png") && !apiLogoUrl.includes("sil.png")) {
-    console.log(`[Logo-Check] Using API image for "${apiTeamName}"!`);
     return apiLogoUrl;
   }
 
-  console.log(`[Logo-Check] Kein brauchbares API-Bild für "${apiTeamName}". Nutze rotes Valorant-V!`);
   return "/valorant.png";
 };

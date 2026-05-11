@@ -5,10 +5,12 @@ export interface MatchProps {
   id: string;
   team1: string;
   team2: string;
+  team1Id?: string;
+  team2Id?: string;
   logo1: string;
   logo2: string;
-  score1: string;
-  score2: string;
+  score1?: string;
+  score2?: string;
   time: string;
   eta: string;
   status: "upcoming" | "live" | "completed" | "unknown";

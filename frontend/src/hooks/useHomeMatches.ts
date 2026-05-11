@@ -23,28 +23,51 @@ export function useHomeMatches() {
 
         const processMatches = (rawMatches: any[], status: "upcoming" | "completed") => {
           const mapped: MatchProps[] = (rawMatches || []).map((m: any, i: number) => {
+            
+            const t1Id = m.team1?.id || "";
+            const t2Id = m.team2?.id || "";
             const t1Name = m.team1?.name || m.team1 || "TBD";
             const t2Name = m.team2?.name || m.team2 || "TBD";
+            const rawTime = m.time || m.time_completed || m.eta || (status === "upcoming" ? "Demnächst" : "Beendet");
+            const cleanTime = typeof rawTime === "string" 
+              ? rawTime.replace(/(\d+h)\s+\d+m/, "$1") 
+              : rawTime;
+
             return {
               id: m.match_id || m.id || String(i),
-              team1: t1Name, team2: t2Name,
-              logo1: getTeamLogoPath(t1Name), logo2: getTeamLogoPath(t2Name),
-              score1: m.team1?.score !== undefined ? String(m.team1.score) : "-",
-              score2: m.team2?.score !== undefined ? String(m.team2.score) : "-",
-              time: m.time || m.eta || (status === "upcoming" ? "Demnächst" : "Beendet"),
-              eta: m.eta || "", status: status, date: m.date || m.event_name || "VCT" 
+              team1: t1Name,
+              team2: t2Name,
+              team1Id: t1Id,
+              team2Id: t2Id,
+              logo1: getTeamLogoPath(t1Name),
+              logo2: getTeamLogoPath(t2Name),
+
+              score1: m.score1 !== undefined ? m.score1 : undefined,
+              score2: m.score2 !== undefined ? m.score2 : undefined,
+
+              time: cleanTime,
+              eta: m.eta || "",
+              status: status,
+              date: m.date || m.round_info || m.tournament_name || m.event_name || "VCT"
             };
           });
 
           return mapped.filter(match => {
+            const allowedVctIds = VCT_TEAMS.map(team => team.id);
+            const isVctById = allowedVctIds.includes(match.team1Id!) || allowedVctIds.includes(match.team2Id!);
+            
+            if (isVctById) return true;
+
             const t1 = match.team1.toLowerCase().trim();
             const t2 = match.team2.toLowerCase().trim();
-            const forbiddenWords = ["academy", " gc", "game changers", "female", "w", "brazil", "black", "white", "junior", "red", "blue", "challengers", "ignition"];
-            if (forbiddenWords.some(word => t1.includes(word)) || forbiddenWords.some(word => t2.includes(word))) return false; 
+
+            const forbiddenWords = ["junior", "academy", " gc", "game changers", "female"]; 
+            if (forbiddenWords.some(word => t1.includes(word) || t2.includes(word))) return false;
+
             return VCT_TEAMS.some(vctTeam => {
               const vName = vctTeam.name.toLowerCase();
               const vTag = vctTeam.tag.toLowerCase();
-              return t1 === vName || t1 === vTag || t1.includes(vName) || t2 === vName || t2 === vTag || t2.includes(vName);
+              return t1 === vName || t1 === vTag || t2 === vName || t2 === vTag;
             });
           });
         };

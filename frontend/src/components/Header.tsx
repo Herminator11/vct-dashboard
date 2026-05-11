@@ -7,8 +7,6 @@ export function Header({
   onLogin,
   onLogout,
 }: {
-  isDarkMode: boolean;
-  setIsDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
   health: "loading" | "online" | "offline";
   userName: string | null;
   onLogin: (name: string) => void;
