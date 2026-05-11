@@ -1,23 +1,25 @@
 import { useSearch } from "../hooks/useSearch";
 import { getTeamLogoPath } from "../utils/teamLogo"; 
 import { VCT_TEAMS } from "../constants/teams";
+import { useNavigate } from "react-router-dom";
 
-interface SearchBarProps {
-  setCurrentView: (view: any) => void;
-  setSelectedEventId: (id: string | null) => void;
-  setSelectedTeamId: (id: string | null) => void;
-}
-
-export function SearchBar({ setCurrentView, setSelectedEventId, setSelectedTeamId }: SearchBarProps) {
+export function SearchBar() {
   const { searchQuery, setSearchQuery, results, isLoadingSearch } = useSearch();
+  const navigate = useNavigate();
 
   const matchedTeams = searchQuery.length >= 2 
     ? VCT_TEAMS.filter((t) => t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.tag.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
     : [];
   const matchedEvents = (results as any[]).filter(r => r.type === 'event');
 
-  const handleTeamClick = (teamId: string) => { setSelectedTeamId(teamId); setCurrentView("team-detail"); setSearchQuery(""); };
-  const handleEventClick = (eventId: string) => { setSelectedEventId(eventId); setCurrentView("events"); setSearchQuery(""); };
+  const handleTeamClick = (teamId: string) => {
+    navigate(`/teams/${teamId}`);
+    setSearchQuery("");
+  };
+  const handleEventClick = (eventId: string) => {
+    navigate(`/events/${eventId}`);
+    setSearchQuery("");
+  };
 
   return (
     <div className="relative hidden lg:block w-80">
@@ -38,6 +40,17 @@ export function SearchBar({ setCurrentView, setSelectedEventId, setSelectedTeamI
                 <button key={team.id} onClick={() => handleTeamClick(team.id)} className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-colors flex items-center gap-3 group">
                   <img src={getTeamLogoPath(team.name)} alt={team.name} className="w-8 h-8 object-contain drop-shadow-sm group-hover:scale-110 transition-transform" />
                   <div className="flex flex-col"><span className="font-bold text-gray-900 dark:text-gray-100 text-sm leading-tight">{team.name}</span><span className="text-xs font-semibold text-gray-500">{team.tag} &bull; {team.region}</span></div>
+                </button>
+              ))}
+            </div>
+          )}
+          {matchedEvents.length > 0 && (
+            <div className="p-2">
+              <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-3 mb-2">Events</h4>
+              {matchedEvents.map((event: any) => (
+                <button key={event.id} onClick={() => handleEventClick(event.id)} className="w-full text-left px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-colors flex items-center gap-3 group">
+                  <img src={event.logo} alt={event.name} className="w-8 h-8 object-contain drop-shadow-sm group-hover:scale-110 transition-transform" />
+                  <div className="flex flex-col"><span className="font-bold text-gray-900 dark:text-gray-100 text-sm leading-tight">{event.name}</span><span className="text-xs font-semibold text-gray-500">{event.region}</span></div>
                 </button>
               ))}
             </div>

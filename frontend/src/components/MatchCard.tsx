@@ -1,4 +1,5 @@
 import { VCT_TEAMS } from "../constants/teams";
+import { useNavigate } from "react-router-dom";
 
 export interface MatchProps {
   id: string;
@@ -6,27 +7,24 @@ export interface MatchProps {
   team2: string;
   logo1: string;
   logo2: string;
-  score1?: string;
-  score2?: string;
+  score1: string;
+  score2: string;
   time: string;
   eta: string;
   status: "upcoming" | "live" | "completed" | "unknown";
   date: string;
-  setCurrentView?: (view: any) => void;
-  setSelectedTeamId?: (id: string | null) => void;
 }
 
-export function MatchCard({ team1, team2, logo1, logo2, score1, score2, time, eta, status, setCurrentView, setSelectedTeamId }: MatchProps) {
+export function MatchCard({ team1, team2, logo1, logo2, score1, score2, time, eta, status }: MatchProps) {
+  const navigate = useNavigate();
   const isLive = status === "live";
   const isCompleted = status === "completed";
 
   const handleTeamClick = (e: React.MouseEvent, teamName: string) => {
     e.stopPropagation();
-    if (!setCurrentView || !setSelectedTeamId) return;
     const foundTeam = VCT_TEAMS.find(t => t.name.toLowerCase() === teamName.toLowerCase() || t.tag.toLowerCase() === teamName.toLowerCase() || teamName.toLowerCase().includes(t.name.toLowerCase()));
     if (foundTeam) {
-      setSelectedTeamId(foundTeam.id);
-      setCurrentView("team-detail");
+      navigate(`/teams/${foundTeam.id}`);
     }
   };
 

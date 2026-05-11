@@ -1,20 +1,23 @@
-import { getAgentImagePath } from "../utils/agentImage"; 
+import { getAgentImagePath } from "../utils/agentImage";
+import { useNavigate, useParams } from "react-router-dom";
+import { usePlayerDetails } from "../hooks/usePlayerDetails";
 
 interface PlayerDetailViewProps {
-  setCurrentView: (view: any) => void;
-  setSelectedPlayerId: (id: string | null) => void;
   playerData: any;
   isLoadingPlayer: boolean;
 }
 
-export function PlayerDetailView({ setCurrentView, setSelectedPlayerId, playerData, isLoadingPlayer }: PlayerDetailViewProps) {
-  
+export function PlayerDetailView() {
+  const { playerId } = useParams<{ playerId?: string }>();
+  const { playerData, isLoadingPlayer } = usePlayerDetails(playerId || null);
+  const navigate = useNavigate();
+
   const player = playerData?.segments?.[0] || {};
   const alias = player.name || "Spieler";
   const realName = player.real_name || "";
   const avatar = player.avatar || "";
   const countryCode = (player.country || "").toLowerCase();
-  
+
   const avatarUrl = avatar && avatar.includes("vlr.gg") ? "/sil.png" : avatar;
   const currentTeam = player.current_team || null;
   const pastTeams = player.past_teams || [];
@@ -39,9 +42,9 @@ export function PlayerDetailView({ setCurrentView, setSelectedPlayerId, playerDa
 
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300">
-      <button onClick={() => { setCurrentView("team-detail"); setSelectedPlayerId(null); }} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
+      <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-        Zurück zum Team
+        Zurück
       </button>
 
       {isLoadingPlayer ? (
@@ -111,7 +114,7 @@ export function PlayerDetailView({ setCurrentView, setSelectedPlayerId, playerDa
             </div>
 
             <div className="lg:col-span-1 space-y-6">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-3"><span className="w-1.5 h-5 bg-gray-400 rounded-full"></span> Team Historie</h3>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider flex items-center gap-3"><span className="w-1.5 h-5 bg-gray-400 rounded-full"></span> Team Historie</h3>
               <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm p-2">
                 {currentTeam && (
                   <div className="p-4 mb-2 bg-white dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-800">
@@ -139,7 +142,7 @@ export function PlayerDetailView({ setCurrentView, setSelectedPlayerId, playerDa
                               <span className="text-[10px] font-medium text-gray-500 truncate">{t.duration || t.left || ""}</span>
                             </div>
                           </div>
-                        );
+                        )
                       })}
                     </div>
                   </div>

@@ -1,12 +1,9 @@
+import { useNavigate } from "react-router-dom";
 import { MatchCard } from "../components/MatchCard";
 import { useHomeMatches } from "../hooks/useHomeMatches";
 
-interface HomeViewProps {
-  setCurrentView: (view: any) => void;
-  setSelectedTeamId: (id: string | null) => void;
-}
-
-export function HomeView({ setCurrentView, setSelectedTeamId }: HomeViewProps) {
+export function HomeView() {
+  const navigate = useNavigate();
   const { upcomingMatches, completedMatches, isLoadingHome } = useHomeMatches();
 
   return (
@@ -20,10 +17,10 @@ export function HomeView({ setCurrentView, setSelectedTeamId }: HomeViewProps) {
           Verfolge deine Lieblingsteams, checke die neuesten Turnier-Ergebnisse und verpasse kein Match der Valorant Champions Tour.
         </p>
         <div className="flex gap-4">
-          <button onClick={() => setCurrentView("teams")} className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 hover:shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all">
+          <button onClick={() => navigate("/teams")} className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 hover:shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all">
             Teams entdecken
           </button>
-          <button onClick={() => setCurrentView("events")} className="px-8 py-3 bg-gray-200 dark:bg-gray-800 font-bold rounded-full hover:bg-gray-300 dark:hover:bg-gray-700 transition-all text-gray-900 dark:text-white">
+          <button onClick={() => navigate("/events")} className="px-8 py-3 bg-gray-200 dark:bg-gray-800 font-bold rounded-full hover:bg-gray-300 dark:hover:bg-gray-700 transition-all text-gray-900 dark:text-white">
             Turniere ansehen
           </button>
         </div>
@@ -45,7 +42,7 @@ export function HomeView({ setCurrentView, setSelectedTeamId }: HomeViewProps) {
               <p className="text-gray-500 dark:text-gray-400 py-8 text-center bg-gray-50 dark:bg-gray-950 rounded-2xl">Aktuell keine VCT-Matches geplant.</p>
             ) : (
               <div className="flex flex-col gap-4">
-                {upcomingMatches.map(match => <MatchCard key={match.id} {...match} setCurrentView={setCurrentView} setSelectedTeamId={setSelectedTeamId} />)}
+                {upcomingMatches.map(match => <MatchCard key={match.id} {...match} />)}
               </div>
             )}
           </div>
@@ -60,7 +57,7 @@ export function HomeView({ setCurrentView, setSelectedTeamId }: HomeViewProps) {
               <p className="text-gray-500 dark:text-gray-400 py-8 text-center bg-gray-50 dark:bg-gray-950 rounded-2xl">Keine aktuellen VCT-Ergebnisse gefunden.</p>
             ) : (
               <div className="flex flex-col gap-4">
-                {completedMatches.map(match => <MatchCard key={match.id} {...match} setCurrentView={setCurrentView} setSelectedTeamId={setSelectedTeamId} />)}
+                {completedMatches.map(match => <MatchCard key={match.id} {...match} />)}
               </div>
             )}
           </div>

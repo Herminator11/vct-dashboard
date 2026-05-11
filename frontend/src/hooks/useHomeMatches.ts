@@ -39,7 +39,7 @@ export function useHomeMatches() {
           return mapped.filter(match => {
             const t1 = match.team1.toLowerCase().trim();
             const t2 = match.team2.toLowerCase().trim();
-            const forbiddenWords = ["academy", " gc", "game changers", "female", "w", "brazil", "black", "white", "red", "blue", "challengers", "ignition"];
+            const forbiddenWords = ["academy", " gc", "game changers", "female", "w", "brazil", "black", "white", "junior", "red", "blue", "challengers", "ignition"];
             if (forbiddenWords.some(word => t1.includes(word)) || forbiddenWords.some(word => t2.includes(word))) return false; 
             return VCT_TEAMS.some(vctTeam => {
               const vName = vctTeam.name.toLowerCase();

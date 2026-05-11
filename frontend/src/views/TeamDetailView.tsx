@@ -1,28 +1,13 @@
+import { useNavigate, useParams } from "react-router-dom";
 import { MatchCard } from "../components/MatchCard";
 import type { MatchProps } from "../components/MatchCard";
 import { getTeamLogoPath } from "../utils/teamLogo";
+import { useTeamDetails } from "../hooks/useTeamDetails";
 
-interface TeamDetailViewProps {
-  setCurrentView: (view: any) => void;
-  setSelectedTeamId: (id: string | null) => void;
-  setSelectedPlayerId: (id: string | null) => void;
-  isLoadingTeamDetail: boolean;
-  teamInfo: { name: string; logo: string } | null;
-  teamMatches: MatchProps[];
-  teamRoster: any[];
-  teamUpcoming: MatchProps[];
-}
-
-export function TeamDetailView({
-  setCurrentView,
-  setSelectedTeamId,
-  setSelectedPlayerId,
-  isLoadingTeamDetail,
-  teamInfo,
-  teamMatches,
-  teamRoster,
-  teamUpcoming,
-}: TeamDetailViewProps) {
+export function TeamDetailView() {
+  const navigate = useNavigate();
+  const { teamId } = useParams<{ teamId?: string }>();
+  const { teamInfo, teamRoster, teamMatches, teamUpcoming, isLoadingTeamDetail } = useTeamDetails(teamId || null);
   const activePlayers: any[] = [];
   const staffAndSubs: any[] = [];
 
@@ -57,7 +42,6 @@ export function TeamDetailView({
     const realName = member.real_name || member.name || "";
     const roleTag = isStaff ? formatRoleTag(member.role) : "";
     const countryCode = (member.country || "").toLowerCase();
-    const isCaptain = member.is_captain || false;
     const avatar = member.avatar || "";
 
     const avatarUrl = avatar && avatar.includes("vlr.gg") ? "/sil.png" : avatar;
@@ -67,8 +51,7 @@ export function TeamDetailView({
       <button
         onClick={() => {
           if (member.id) {
-            setSelectedPlayerId(member.id);
-            setCurrentView("player-detail");
+            navigate(`/players/${member.id}`);
           }
         }}
         disabled={!member.id}
@@ -104,7 +87,7 @@ export function TeamDetailView({
             <span className={`font-bold text-base truncate ${isStaff ? "text-gray-700 dark:text-gray-300" : "text-gray-900 dark:text-white"}`}>
               {alias}
             </span>
-            {isCaptain && <span className="text-yellow-500 text-lg cursor-pointer -mt-0.5" title="IGL">★</span>}
+            {member.is_captain && <span className="text-yellow-500 text-lg cursor-pointer -mt-0.5" title="IGL">★</span>}
           </div>
           {realName && <span className="text-xs text-gray-500 dark:text-gray-400 font-medium truncate tracking-tight -mt-0.5">{realName}</span>}
         </div>
@@ -120,7 +103,7 @@ export function TeamDetailView({
 
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300">
-      <button onClick={() => { setCurrentView("teams"); setSelectedTeamId(null); }} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
+      <button onClick={() => navigate("/teams")} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
         Zurück zur Team-Übersicht
       </button>
@@ -131,7 +114,7 @@ export function TeamDetailView({
         <>
           <div className="flex flex-col md:flex-row items-center md:items-start gap-8 mb-12 bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
             <div className="w-32 h-32 shrink-0 bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 flex items-center justify-center border border-gray-100 dark:border-gray-700 shadow-inner">
-              <img src={getTeamLogoPath(teamInfo?.name, teamInfo?.logo)} alt={teamInfo?.name} className="max-w-full max-h-full object-contain drop-shadow-md" />
+              <img src={teamInfo?.logo} alt={teamInfo?.name} className="max-w-full max-h-full object-contain drop-shadow-md" />
             </div>
             <div className="text-center md:text-left pt-2">
               <h2 className="text-4xl md:text-5xl font-black text-gray-900 dark:text-white tracking-tight mb-2">{teamInfo?.name}</h2>
@@ -148,7 +131,7 @@ export function TeamDetailView({
                   </h3>
                   <div className="flex flex-col gap-4">
                     {teamUpcoming.slice(0, 5).map((match) => (
-                      <MatchCard key={match.id} {...match} setCurrentView={setCurrentView} setSelectedTeamId={setSelectedTeamId} />
+                      <MatchCard key={match.id} {...match} />
                     ))}
                   </div>
                 </div>
@@ -162,7 +145,7 @@ export function TeamDetailView({
                 ) : (
                   <div className="flex flex-col gap-4">
                     {teamMatches.slice(0, 8).map((match) => (
-                      <MatchCard key={match.id} {...match} setCurrentView={setCurrentView} setSelectedTeamId={setSelectedTeamId} />
+                      <MatchCard key={match.id} {...match} />
                     ))}
                   </div>
                 )}

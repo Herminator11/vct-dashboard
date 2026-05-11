@@ -15,9 +15,12 @@ export function useMatches(selectedEventId: string | null) {
       try {
         const response = await fetch(`http://localhost:3000/api/events/${selectedEventId}/matches`);
         const json = await response.json();
+        console.log("[useMatches] fetched:", json);
         if (!isActive) return;
 
-        const mappedMatches: MatchProps[] = (json.data?.segments || []).map((m: any, i: number) => {
+        const raw = json?.data?.segments || json?.segments || json?.data || [];
+
+        const mappedMatches: MatchProps[] = (Array.isArray(raw) ? raw : []).map((m: any, i: number) => {
           const t1Name = m.team1?.name || "TBD";
           const t2Name = m.team2?.name || "TBD";
           return {

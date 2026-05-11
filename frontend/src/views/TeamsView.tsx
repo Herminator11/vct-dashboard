@@ -1,13 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getTeamLogoPath } from "../utils/teamLogo";
 import { VCT_TEAMS } from "../constants/teams";
 
-interface TeamsViewProps {
-  setCurrentView: (view: any) => void;
-  setSelectedTeamId: (id: string | null) => void;
-}
-
-export function TeamsView({ setCurrentView, setSelectedTeamId }: TeamsViewProps) {
+export function TeamsView() {
+  const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState<string>("Alle Teams");
   const regions = ["Alle Teams", "Americas", "EMEA", "Pacific", "China"];
 
@@ -31,7 +28,7 @@ export function TeamsView({ setCurrentView, setSelectedTeamId }: TeamsViewProps)
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
         {filteredTeams.map((team) => (
-          <button key={team.id} onClick={() => { setSelectedTeamId(team.id); setCurrentView("team-detail"); }} className="group flex flex-col items-center p-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl hover:border-red-500 dark:hover:border-red-500 hover:shadow-xl hover:shadow-red-500/10 transition-all duration-300 transform hover:-translate-y-1">
+          <button key={team.id} onClick={() => navigate(`/teams/${team.id}`)} className="group flex flex-col items-center p-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl hover:border-red-500 dark:hover:border-red-500 hover:shadow-xl hover:shadow-red-500/10 transition-all duration-300 transform hover:-translate-y-1">
             <div className="w-24 h-24 mb-6 relative flex items-center justify-center">
               <img src={getTeamLogoPath(team.name)} alt={team.name} className="max-w-full max-h-full object-contain drop-shadow-sm group-hover:scale-110 transition-transform duration-300" />
             </div>

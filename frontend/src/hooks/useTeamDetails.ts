@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { MatchProps } from "../components/MatchCard";
 import { getTeamLogoPath } from "../utils/teamLogo";
 
-export function useTeamDetails(selectedTeamId: string | null, currentView: string) {
+export function useTeamDetails(selectedTeamId: string | null) {
   const [teamInfo, setTeamInfo] = useState<{name: string, logo: string} | null>(null);
   const [teamRoster, setTeamRoster] = useState<any[]>([]);
   const [teamMatches, setTeamMatches] = useState<MatchProps[]>([]);
@@ -10,7 +10,7 @@ export function useTeamDetails(selectedTeamId: string | null, currentView: strin
   const [isLoadingTeamDetail, setIsLoadingTeamDetail] = useState(false);
 
   useEffect(() => {
-    if (currentView !== "team-detail" || !selectedTeamId) return;
+    if (!selectedTeamId) return;
     
     let isActive = true;
     const fetchTeamDetails = async () => {
@@ -24,21 +24,59 @@ export function useTeamDetails(selectedTeamId: string | null, currentView: strin
           fetch(`http://localhost:3000/api/teams/${selectedTeamId}/details`),
           fetch(`http://localhost:3000/api/teams/${selectedTeamId}/matches`)
         ]);
-        
+
         const detailsJson = await detailsRes.json();
         const matchesJson = await matchesRes.json();
-        
+
+        console.log("[useTeamDetails] fetched details:", detailsJson);
+        console.log("[useTeamDetails] fetched matches:", matchesJson);
+
         if (!isActive) return;
 
-        const teamData = detailsJson.data?.segments?.[0] || {};
-        const teamName = teamData.name || "Unbekanntes Team";
-        setTeamInfo({ name: teamName, logo: getTeamLogoPath(teamName) });
-        
-        setTeamRoster(teamData.roster || []);
+        // find team segment in several possible shapes
+        let teamData: any = null;
+        if (detailsJson?.data?.segments && detailsJson.data.segments.length > 0) {
+          teamData = detailsJson.data.segments[0];
+        } else if (detailsJson?.segments && detailsJson.segments.length > 0) {
+          teamData = detailsJson.segments[0];
+        } else if (Array.isArray(detailsJson)) {
+          // API sometimes returns an array whose first element contains the payload
+          const first = detailsJson[0];
+          if (first?.data?.segments && first.data.segments.length > 0) {
+            teamData = first.data.segments[0];
+          } else if (first?.segments && first.segments.length > 0) {
+            teamData = first.segments[0];
+          } else {
+            teamData = first;
+          }
+        } else if (detailsJson?.data && !Array.isArray(detailsJson.data) && Object.keys(detailsJson.data).length > 0) {
+          // sometimes API returns object with keys
+          // if data contains segments use that
+          if (detailsJson.data.segments && detailsJson.data.segments.length > 0) {
+            teamData = detailsJson.data.segments[0];
+          } else {
+            teamData = detailsJson.data;
+          }
+        }
 
-        const rawMatches = matchesJson.data?.segments || matchesJson.data || [];
-        
-        const allMappedMatches: MatchProps[] = rawMatches.map((m: any, i: number) => {
+        console.log("[useTeamDetails] resolved teamData:", teamData);
+
+        if (teamData) {
+          const teamName = teamData.name || teamData.team_name || teamData.tag || "Unbekanntes Team";
+          const roster = teamData.roster || teamData.players || teamData.members || [];
+          const logoPath = getTeamLogoPath(teamName, teamData.logo);
+          console.log("[useTeamDetails] resolved teamName, roster length, logoPath:", { teamName, rosterLength: Array.isArray(roster) ? roster.length : null, logoPath, rawLogoUrl: teamData.logo });
+          setTeamInfo({ name: teamName, logo: logoPath });
+          setTeamRoster(Array.isArray(roster) ? roster : []);
+        } else {
+          console.error("[useTeamDetails] Kein Team in der API-Antwort gefunden!", detailsJson);
+          setTeamInfo({ name: "Unbekanntes Team", logo: "/valorant.png" });
+          setTeamRoster([]);
+        }
+
+        const rawMatches = matchesJson?.data?.segments || matchesJson?.segments || matchesJson?.data || matchesJson || [];
+
+        const allMappedMatches: MatchProps[] = (Array.isArray(rawMatches) ? rawMatches : []).map((m: any, i: number) => {
           const t1Name = m.team1?.name || m.team1 || "TBD";
           const t2Name = m.team2?.name || m.team2 || "TBD";
           
@@ -83,7 +121,7 @@ export function useTeamDetails(selectedTeamId: string | null, currentView: strin
 
     fetchTeamDetails();
     return () => { isActive = false; };
-  }, [selectedTeamId, currentView]);
+  }, [selectedTeamId]);
 
   return { teamInfo, teamRoster, teamMatches, teamUpcoming, isLoadingTeamDetail };
 }

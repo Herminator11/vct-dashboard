@@ -1,44 +1,60 @@
 import { VCT_TEAMS } from "../constants/teams";
 
-const normalizeName = (name: string) =>
-  name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
-
 const teamToAbbrMap: Record<string, string> = VCT_TEAMS.reduce((acc, team) => {
-  acc[normalizeName(team.name)] = normalizeName(team.tag);
+  acc[team.name.toLowerCase()] = team.tag.toLowerCase();
+  acc[team.tag.toLowerCase()] = team.tag.toLowerCase(); 
   return acc;
 }, {} as Record<string, string>);
 
-export const getTeamLogoPath = (
-  apiTeamName: string | undefined,
-  apiLogoUrl?: string
-): string => {
-  console.log(`🔍 [Logo-Check] Team: "${apiTeamName}" API URL:`, apiLogoUrl);
+const OVERRIDES: Record<string, string> = {
+  "team envy": "nv",
+  "envy": "nv",
+  "krü esports": "kru",
+  "kru esports": "kru",
+  "krü": "kru",
+  "kru": "kru",
+  "cloud9": "c9",
+  "c9": "c9",
+  "loud": "loud",
+  "loud esports": "loud"
+};
 
-  if (apiLogoUrl && apiLogoUrl.startsWith("http")) {
-    return apiLogoUrl;
-  }
-
+export const getTeamLogoPath = (apiTeamName: string | undefined, apiLogoUrl?: string): string => {
   if (!apiTeamName || apiTeamName === "TBD") {
     return "/valorant.png";
   }
+  
+  const normalizedApiName = apiTeamName.toLowerCase().trim();
+  
+  let abbr = OVERRIDES[normalizedApiName];
 
-  const normalizedApiName = normalizeName(apiTeamName);
-
-  const foundKey = Object.keys(teamToAbbrMap).find(
-    key =>
-      normalizedApiName.includes(key) ||
-      key.includes(normalizedApiName)
-  );
-
-  const abbr = foundKey ? teamToAbbrMap[foundKey] : null;
-
-  if (abbr) {
-    return `/logos/teams/${abbr}.png`;
+  if (!abbr) {
+    abbr = teamToAbbrMap[normalizedApiName];
   }
 
+  if (!abbr) {
+    const foundKey = Object.keys(teamToAbbrMap).find(key => {
+      return normalizedApiName.includes(key) && key !== "loud"; 
+    });
+    
+    if (foundKey) {
+      abbr = teamToAbbrMap[foundKey];
+    }
+  }
+
+  if (abbr) {
+    const safeAbbr = abbr.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    return `/logos/teams/${safeAbbr}.png`;
+  }
+
+  console.log(`🔍 [Logo-Check] Kein lokales Bild für: "${apiTeamName}". Die API lieferte als Logo-URL:`, apiLogoUrl);
+
+  // API Fallback
+  if (apiLogoUrl && apiLogoUrl.length > 5 && !apiLogoUrl.includes("vlr.png") && !apiLogoUrl.includes("sil.png")) {
+    console.log(`[Logo-Check] Using API image for "${apiTeamName}"!`);
+    return apiLogoUrl;
+  }
+
+  console.log(`[Logo-Check] Kein brauchbares API-Bild für "${apiTeamName}". Nutze rotes Valorant-V!`);
   return "/valorant.png";
 };
