@@ -16,3 +16,10 @@ Hardcoded URL
 
 ## Solution 4
 Removed hardcoded URL where it was no longer necessary and used the correct API call
+
+
+TODO:
+- Die Matches auf dem Home Screen sollen von der horizontalen Ansicht auf eine vertikale geändert werden
+- Layout der Anzeige der Ergebnisse verbessern
+- Team Details Seite das Team und Spieler anzeigen lassen
+- Demnächst anstehend ändern auf die Stunden und Minuten Anzeige
