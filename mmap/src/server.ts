@@ -253,6 +253,26 @@ app.get("/api/events/:id/matches", async (req: Request, res: Response) => {
   }
 });
 
+const favoriteTeams = new Set<string>();
+
+app.get("/api/teams/:id/favorite", (req: Request, res: Response) => {
+  const teamId = req.params.id as string;
+
+  res.json({ isFavorite: favoriteTeams.has(teamId) });
+});
+
+app.post("/api/teams/:id/favorite", (req: Request, res: Response) => {
+  const teamId = req.params.id as string;
+
+  if (favoriteTeams.has(teamId)) {
+    favoriteTeams.delete(teamId);
+    res.json({ isFavorite: false, message: "Entfernt" });
+  } else {
+    favoriteTeams.add(teamId);
+    res.json({ isFavorite: true, message: "Hinzugefügt" });
+  }
+});
+
 // Events abrufen
 app.get("/api/events", async (req, res) => {
   try {
@@ -388,11 +408,8 @@ app.get("/api/teams/:id/upcoming", async (req: Request, res: Response) => {
 // Holt die Team-Infos (inkl. Roster/Spieler)
 app.get("/api/teams/:id/details", async (req: Request, res: Response) => {
   try {
-    console.log(
-      `🔍 [Express] Frage Python API für Team ID: ${req.params.id} an...`,
-    );
     const response = await fetch(
-      `http://127.0.0.1:8000/v2/team?team_id=${req.params.id}`,
+      `http://127.0.0.1:8000/v2/team?id=${req.params.id}`,
     );
     const data = await response.json();
     res.json(data);

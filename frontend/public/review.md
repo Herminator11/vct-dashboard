@@ -23,3 +23,10 @@ TODO:
 - Layout der Anzeige der Ergebnisse verbessern
 - Team Details Seite das Team und Spieler anzeigen lassen
 - Demnächst anstehend ändern auf die Stunden und Minuten Anzeige
+- "zurück zur Team Übersicht" anpassen
+
+
+Known Bugs die mir aufgefallen sind (nicht Layout bezogen)
+- FNATIC wird nicht gefunden (id ist korrekt aber)
+- NRG anstehende Matches werden geladen aber Match Historie nicht
+- Full Sense wird Anstehende Matches geladen und Match Historie ebenso

@@ -10,7 +10,7 @@ export const VCT_TEAMS = [
   { id: "7386", name: "MIBR", tag: "MIBR", region: "Americas" },
   { id: "1034", name: "NRG", tag: "NRG", region: "Americas" },
   { id: "2", name: "Sentinels", tag: "SEN", region: "Americas" },
-  { id: "257", name: "G2 Esports", tag: "G2", region: "Americas" },
+  { id: "11058", name: "G2 Esports", tag: "G2", region: "Americas" },
   { id: "427", name: "ENVY", tag: "NV", region: "Americas" },
 
   // --- EMEA ---
