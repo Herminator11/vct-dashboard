@@ -1,12 +1,13 @@
-import { useNavigate, useParams } from "react-router-dom";
+"use client";
 import { MatchCard } from "../components/MatchCard";
 import { TeamDetailSkeleton } from "../components/TeamDetailSkeleton";
 import { useTeamDetails } from "../hooks/useTeamDetails";
 import { useFavoriteTeam } from "../hooks/useFavoriteTeam";
 import { RosterMember, isStaff as checkIfStaff } from "../types";
+import { useRouter, useParams, usePathname } from "next/navigation";
 
 export function TeamDetailView() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { teamId } = useParams<{ teamId?: string }>();
   const { isFavorite, toggleFavorite } = useFavoriteTeam(teamId || null);
   const {
@@ -30,20 +31,19 @@ export function TeamDetailView() {
     );
   }
 
-  const activePlayers: RosterMember[] = [];
-  const staffAndSubs: RosterMember[] = [];
 
-  teamRoster.forEach((member: RosterMember) => {
-    if (checkIfStaff(member)) {
-      staffAndSubs.push(member);
-    } else {
-      activePlayers.push(member);
-    }
-  });
+const activePlayers = teamRoster.filter((person: RosterMember) => person.is_staff !== true);
+const staffAndSubs = teamRoster.filter((person: RosterMember) => person.is_staff === true);
 
-  // Diese neue Funktion ersetzt das alte "formatRoleTag"
+teamRoster.forEach((member: RosterMember) => {
+  if (checkIfStaff(member)) {
+    staffAndSubs.push(member);
+  } else {
+    activePlayers.push(member);
+  }
+});
+
   const getRoleTag = (member: RosterMember) => {
-    // 1. Wenn er Kapitän ist, IMMER "IGL" zurückgeben
     if (member.is_captain) return "IGL";
 
     const roleStr = member.role || "";
@@ -80,7 +80,7 @@ export function TeamDetailView() {
     return (
       <button
         onClick={() => {
-          if (member.id) navigate(`/players/${member.id}`);
+          if (member.id) router.push(`/players/${member.id}`);
         }}
         disabled={!member.id}
         className="w-full text-left flex items-center gap-3 p-3 border-b border-gray-100 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors disabled:opacity-75 disabled:cursor-not-allowed group"
@@ -150,7 +150,7 @@ export function TeamDetailView() {
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300">
       <button
-        onClick={() => navigate("/teams")}
+        onClick={() => router.push("/teams")}
         className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors"
       >
         <svg
@@ -173,13 +173,13 @@ export function TeamDetailView() {
       <div className="flex flex-col md:flex-row items-center md:items-start gap-8 mb-12 bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="w-32 h-32 shrink-0 bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 flex items-center justify-center border border-gray-100 dark:border-gray-700 shadow-inner">
           <img
-            src={teamInfo?.logo}
-            alt={teamInfo?.name}
+            src={teamInfo?.logo || undefined}
+            alt={teamInfo?.name || "Team Logo"}
             className="max-w-full max-h-full object-contain drop-shadow-md"
           />
         </div>
         <div className="text-center md:text-left pt-2">
-          {/* NEU: Flex-Container für Name + Stern Button */}
+          {/* Flex-Container für Name + Stern Button */}
           <div className="flex items-center justify-center md:justify-start gap-4 mb-2">
             <h2 className="text-4xl md:text-5xl font-black text-gray-900 dark:text-white tracking-tight">
               {teamInfo?.name}
@@ -188,7 +188,7 @@ export function TeamDetailView() {
             {/* DER MUTATION BUTTON */}
             <button
               onClick={() => toggleFavorite.mutate()}
-              disabled={toggleFavorite.isPending} // Sperren, während er mit dem Server redet
+              disabled={toggleFavorite.isPending}
               className={`p-2 rounded-full transition-all duration-300 ${
                 isFavorite
                   ? "bg-yellow-100 text-yellow-500 dark:bg-yellow-900/30 dark:text-yellow-400 scale-110 shadow-sm"
@@ -268,7 +268,8 @@ export function TeamDetailView() {
               {activePlayers.length === 0 ? (
                 <p className="p-4 text-sm text-gray-500">Keine Spieler.</p>
               ) : (
-                activePlayers.map((player, idx) => (
+                // HIER WURDEN DIE TYPEN HINZUGEFÜGT:
+                activePlayers.map((player: RosterMember, idx: number) => (
                   <RosterRow key={idx} member={player} />
                 ))
               )}
@@ -281,7 +282,8 @@ export function TeamDetailView() {
                 Staff
               </h3>
               <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden shadow-sm">
-                {staffAndSubs.map((staff, idx) => (
+                {/* HIER WURDEN DIE TYPEN HINZUGEFÜGT: */}
+                {staffAndSubs.map((staff: RosterMember, idx: number) => (
                   <RosterRow key={idx} member={staff} isStaff={true} />
                 ))}
               </div>

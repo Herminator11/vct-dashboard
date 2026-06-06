@@ -1,6 +1,7 @@
-import { useLocation, useNavigate } from "react-router-dom";
 import { SearchBar } from "./SearchBar";
 import { useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 
 export function Header({
   userName,
@@ -12,19 +13,16 @@ export function Header({
   onLogin: (name: string) => void;
   onLogout: () => void;
 }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const currentPath = location.pathname;
-
+  const router = useRouter();
+  const pathname = usePathname();
+  const { theme, setTheme } = useTheme();
   const [showLogin, setShowLogin] = useState(false);
   const [formData, setFormData] = useState({ username: "", password: "" });
 
   const handleAuth = async (e?: React.FormEvent) => {
-    // Verhindert, dass die Seite beim Drücken von Enter neu lädt!
     if (e) e.preventDefault();
-
     try {
-      const response = await fetch("http://localhost:3000/api/auth/login", {
+      const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -39,6 +37,9 @@ export function Header({
         const validName = data.user ? data.user.username : data.username;
         onLogin(validName);
         localStorage.setItem("userName", validName);
+        if (data.token) {
+          localStorage.setItem("authToken", data.token);
+        }
         setShowLogin(false);
         setFormData({ username: "", password: "" });
       } else {
@@ -51,17 +52,25 @@ export function Header({
   };
 
   const getView = () => {
-    if (currentPath === "/teams") return "teams";
-    if (currentPath === "/events") return "events";
+    if (pathname === "/teams") return "teams";
+    if (pathname === "/events") return "events";
+    if (pathname === "/favorites") return "favorites";
     return "home";
   };
+
+  const navItems = [
+    { label: "Home", path: "/", key: "home" },
+    { label: "Teams", path: "/teams", key: "teams" },
+    { label: "Events", path: "/events", key: "events" },
+    { label: "★ Favoriten", path: "/favorites", key: "favorites" },
+  ];
 
   return (
     <>
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-gray-950/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 transition-colors duration-500">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-8">
           <div
-            onClick={() => navigate("/")}
+            onClick={() => router.push("/")}
             className="flex items-center gap-3 cursor-pointer group"
           >
             <div className="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center transform group-hover:rotate-12 transition-transform shadow-lg shadow-red-500/20">
@@ -77,28 +86,24 @@ export function Header({
           </div>
 
           <nav className="flex items-center gap-1">
-            <button
-              onClick={() => navigate("/")}
-              className={`px-4 py-2 rounded-xl font-bold transition-all ${getView() === "home" ? "bg-red-500/10 text-red-500" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"}`}
-            >
-              Home
-            </button>
-            <button
-              onClick={() => navigate("/teams")}
-              className={`px-4 py-2 rounded-xl font-bold transition-all ${getView() === "teams" ? "bg-red-500/10 text-red-500" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"}`}
-            >
-              Teams
-            </button>
-            <button
-              onClick={() => navigate("/events")}
-              className={`px-4 py-2 rounded-xl font-bold transition-all ${getView() === "events" ? "bg-red-500/10 text-red-500" : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"}`}
-            >
-              Events
-            </button>
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => router.push(item.path)}
+                className={`px-4 py-2 rounded-xl font-bold transition-all ${
+                  getView() === item.key
+                    ? item.key === "favorites"
+                      ? "bg-yellow-500/10 text-yellow-500"
+                      : "bg-red-500/10 text-red-500"
+                    : "text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
           <div className="flex items-center gap-4 border-l border-gray-200 dark:border-gray-800 pl-6 ml-2">
-            {/* --- LOGIN POPUP --- */}
             {userName ? (
               <div className="flex items-center gap-3">
                 <span className="font-bold text-gray-700 dark:text-gray-300">
@@ -107,7 +112,8 @@ export function Header({
                 <button
                   onClick={() => {
                     onLogout();
-                    localStorage.removeItem("userName"); // <-- Löscht das Gedächtnis
+                    localStorage.removeItem("userName");
+                    localStorage.removeItem("authToken");
                   }}
                   className="bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white px-4 py-2 rounded-xl font-bold transition-colors text-sm"
                 >
@@ -123,14 +129,18 @@ export function Header({
               </button>
             )}
           </div>
+          <button
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+          >
+            {theme === "dark" ? "☀️" : "🌙"}
+          </button>
         </div>
       </header>
 
-      {/* --- POP-UP --- */}
       {showLogin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative animate-in zoom-in-95 duration-200">
-            {/* Schließen-Button oben rechts */}
             <button
               onClick={() => setShowLogin(false)}
               className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
@@ -173,7 +183,6 @@ export function Header({
                   }
                 />
               </div>
-
               <div>
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
                   Passwort
@@ -188,9 +197,8 @@ export function Header({
                   }
                 />
               </div>
-
               <button
-                type="submit" // WICHTIG: Das sagt dem Formular, dass dieser Button absendet
+                type="submit"
                 className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-all shadow-lg hover:shadow-red-600/30 mt-4 text-lg"
               >
                 Login / Registrieren

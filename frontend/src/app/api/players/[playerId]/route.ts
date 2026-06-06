@@ -1,0 +1,11 @@
+import { NextResponse } from "next/server";
+export async function GET(_: Request, { params }: { params: Promise<{ playerId: string }> }) {
+  const { playerId } = await params;
+  try {
+    const response = await fetch(`http://127.0.0.1:8000/v2/player?id=${playerId}`);
+    const data = await response.json();
+    return NextResponse.json(data);
+  } catch {
+    return NextResponse.json({ error: "Fehler beim Laden des Spielers" }, { status: 500 });
+  }
+}

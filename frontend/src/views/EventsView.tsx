@@ -1,13 +1,13 @@
-import { useParams, useNavigate } from "react-router-dom";
+"use client";
 import { useMatches } from "../hooks/useMatches";
-import type { MatchProps } from "../components/MatchCard";
 import { MatchCard } from "../components/MatchCard";
 import { EventCard } from "../components/EventCard";
 import { TRACKED_EVENTS } from "../constants/events";
+import { useRouter, useParams, usePathname } from "next/navigation";
 
 export function EventsView() {
   const { eventId } = useParams<{ eventId?: string }>();
-  const navigate = useNavigate();
+  const router = useRouter();
   const { eventMatchesByDate, isLoadingMatches } = useMatches(eventId || null);
 
   const selectedEvent = eventId ? TRACKED_EVENTS.find(e => e.id === eventId) || null : null;
@@ -18,12 +18,12 @@ export function EventsView() {
         <>
           <div className="mb-10 text-center md:text-left"><h2 className="text-3xl font-bold uppercase tracking-wider text-gray-900 dark:text-gray-100 mb-2">Turniere & Events</h2></div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {TRACKED_EVENTS.map((event) => <EventCard key={event.id} {...event} onClick={(id) => navigate(`/events/${id}`)} />)}
+            {TRACKED_EVENTS.map((event) => <EventCard key={event.id} {...event} onClick={(id) => router.push(`/events/${id}`)} />)}
           </div>
         </>
       ) : (
         <div className="animate-in slide-in-from-right-8 duration-300">
-          <button onClick={() => navigate("/events")} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
+          <button onClick={() => router.push("/events")} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg> Zurück zur Übersicht
           </button>
           <div className="mb-10 flex items-center gap-6">

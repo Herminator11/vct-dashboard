@@ -1,1 +1,23 @@
-node_modules
+# Dependencies
+node_modules/
+/generated/prisma
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Next.js
+.next/
+dist/
+
+# Datenbank
+*.db

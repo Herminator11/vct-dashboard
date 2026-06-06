@@ -1,10 +1,11 @@
-import { useNavigate } from "react-router-dom";
+"use client";
+import { useRouter } from "next/navigation";
 import { MatchCard } from "../components/MatchCard";
 import { MatchCardSkeleton } from "../components/MatchCardSkeleton"; // 1. Importiere dein Skeleton!
 import { useHomeMatches } from "../hooks/useHomeMatches";
 
 export function HomeView() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { upcomingMatches, completedMatches, isLoadingHome } = useHomeMatches();
 
   return (
@@ -19,7 +20,7 @@ export function HomeView() {
           Verfolge deine Lieblingsteams, checke die neuesten Turnier-Ergebnisse und verpasse kein Match der Valorant Champions Tour.
         </p>
         <div className="flex gap-4">
-          <button onClick={() => navigate("/teams")} className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 hover:shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all">
+          <button onClick={() => router.push("/teams")} className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 hover:shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all">
             Teams entdecken
           </button>
         </div>

@@ -1,36 +1,61 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 
 export function useFavoriteTeam(teamId: string | null) {
-  // Wir holen uns den QueryClient, um den Cache steuern zu können
-  const queryClient = useQueryClient();
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isPending, setIsPending] = useState(false);
 
-  // 1. QUERY: Holt den aktuellen Status beim Laden der Seite
-  const { data, isLoading } = useQuery({
-    queryKey: ["favorite", teamId],
-    queryFn: async () => {
-      if (!teamId) return { isFavorite: false };
-      const res = await fetch(`http://localhost:3000/api/teams/${teamId}/favorite`);
-      return res.json();
-    },
-    enabled: !!teamId,
-  });
-
-  const toggleFavorite = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`http://localhost:3000/api/teams/${teamId}/favorite`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("Fehler beim Speichern");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["favorite", teamId] });
+  const getAuthHeaders = (): Record<string, string> => {
+    const token = localStorage.getItem("authToken");
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
     }
-  });
+    return headers;
+  };
+
+  // Beim Laden: aktuellen Favorit-Status vom Server holen
+  useEffect(() => {
+    if (!teamId) return;
+    fetch(`/api/teams/${teamId}/favorite`, {
+      headers: getAuthHeaders(),
+    })
+      .then((res) => res.json())
+      .then((data) => setIsFavorite(data.isFavorite ?? false))
+      .catch(() => setIsFavorite(false));
+  }, [teamId]);
+
+  // Favorit toggeln
+  const mutate = async () => {
+    if (!teamId) return;
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      alert("Bitte zuerst einloggen!");
+      return;
+    }
+    setIsPending(true);
+    try {
+      const res = await fetch(`/api/teams/${teamId}/favorite`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        alert("Bitte zuerst einloggen!");
+        return;
+      }
+      setIsFavorite(data.isFavorite);
+    } catch (error) {
+      console.error("Fehler beim Favorit setzen:", error);
+    } finally {
+      setIsPending(false);
+    }
+  };
 
   return {
-    isFavorite: data?.isFavorite || false,
-    isLoading,
-    toggleFavorite
+    isFavorite,
+    isLoading: false,
+    toggleFavorite: { mutate, isPending },
   };
 }

@@ -1,5 +1,5 @@
 import { VCT_TEAMS } from "../constants/teams";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 
 export interface MatchProps {
   id: string;
@@ -18,15 +18,15 @@ export interface MatchProps {
 }
 
 export function MatchCard({ team1, team2, logo1, logo2, score1, score2, time, eta, status }: MatchProps) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const isLive = status === "live";
   const isCompleted = status === "completed";
 
-  const handleTeamClick = (e: React.MouseEvent, teamName: string) => {
+  const handleTeamClick = (e: React.MouseEvent<HTMLDivElement>, teamName: string) => {
     e.stopPropagation();
     const foundTeam = VCT_TEAMS.find(t => t.name.toLowerCase() === teamName.toLowerCase() || t.tag.toLowerCase() === teamName.toLowerCase() || teamName.toLowerCase().includes(t.name.toLowerCase()));
     if (foundTeam) {
-      navigate(`/teams/${foundTeam.id}`);
+      router.push(`/teams/${foundTeam.id}`);
     }
   };
 

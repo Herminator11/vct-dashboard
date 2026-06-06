@@ -10,8 +10,8 @@ export function useHomeMatches() {
     
     queryFn: async () => {
       const [upRes, resRes] = await Promise.all([
-        fetch("http://localhost:3000/api/matches/upcoming"),
-        fetch("http://localhost:3000/api/matches/results")
+        fetch("/api/matches/upcoming"),
+        fetch("/api/matches/results")
       ]);
 
       if (!upRes.ok || !resRes.ok) {

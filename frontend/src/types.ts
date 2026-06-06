@@ -25,7 +25,7 @@ export interface SocialMedia {
 // API Match Daten
 export interface ApiMatch {
   match_id?: string;
-  id?: string; // Manchmal heißt es in der API id, manchmal match_id
+  id?: string;
   url?: string;
   event?: string;
   event_name?: string;
@@ -89,17 +89,29 @@ export interface MatchProps {
   date: string;
 }
 
-// Type Guards
 export function isPlayer(member: RosterMember): boolean {
-  if (member.is_captain) return true;
   const role = member.role.toLowerCase().trim();
-  return (
-    role === "" ||
-    role.includes("stand-in") ||
-    role.includes("player") ||
-    role.includes("captain") ||
-    role.includes("igl")
-  );
+
+  if (role === "") return true;
+
+  const staffKeywords = [
+    "coach",
+    "manager",
+    "analyst",
+    "director",
+    "staff",
+    "trainer",
+    "performance",
+    "assistant",
+  ];
+  if (staffKeywords.some((keyword) => role.includes(keyword))) return false;
+
+  if (member.is_staff) return false;
+
+  const looksLikeAName = role.includes(" ") && role.split(" ").length >= 2;
+  if (looksLikeAName) return true;
+
+  return true;
 }
 
 export function isStaff(member: RosterMember): boolean {

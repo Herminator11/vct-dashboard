@@ -1,11 +1,11 @@
 import { useSearch } from "../hooks/useSearch";
 import { getTeamLogoPath } from "../utils/teamLogo"; 
 import { VCT_TEAMS } from "../constants/teams";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 
 export function SearchBar() {
   const { searchQuery, setSearchQuery, results, isLoadingSearch } = useSearch();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const matchedTeams = searchQuery.length >= 2 
     ? VCT_TEAMS.filter((t) => t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.tag.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
@@ -13,11 +13,11 @@ export function SearchBar() {
   const matchedEvents = (results as any[]).filter(r => r.type === 'event');
 
   const handleTeamClick = (teamId: string) => {
-    navigate(`/teams/${teamId}`);
+    router.push(`/teams/${teamId}`);
     setSearchQuery("");
   };
   const handleEventClick = (eventId: string) => {
-    navigate(`/events/${eventId}`);
+    router.push(`/events/${eventId}`);
     setSearchQuery("");
   };
 

@@ -2,16 +2,37 @@ import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../components/MatchCard";
 import { getTeamLogoPath } from "../utils/teamLogo";
 
+interface VlrTeamObj {
+  name?: string;
+  tag?: string;
+  logo?: string;
+}
+
+interface VlrApiMatch {
+  match_id?: string;
+  teams?: { name: string }[];
+  team1?: string | VlrTeamObj;
+  team2?: string | VlrTeamObj;
+  score?: string;
+  score1?: string;
+  score2?: string;
+  status?: string;
+  time?: string;
+  date?: string;
+  eta?: string;
+  event?: string;
+  result?: string;
+}
+
 export function useTeamDetails(selectedTeamId: string | null) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["team", selectedTeamId],
 
     queryFn: async () => {
       if (!selectedTeamId) throw new Error("Keine Team ID vorhanden");
-
       const [detailsRes, matchesRes] = await Promise.all([
-        fetch(`http://localhost:3000/api/teams/${selectedTeamId}/details`),
-        fetch(`http://localhost:3000/api/teams/${selectedTeamId}/matches`),
+        fetch(`/api/teams/${selectedTeamId}/details`),
+        fetch(`/api/teams/${selectedTeamId}/matches`),
       ]);
 
       if (!detailsRes.ok || !matchesRes.ok) {
@@ -20,65 +41,73 @@ export function useTeamDetails(selectedTeamId: string | null) {
 
       const detailsJson = await detailsRes.json();
       const matchesJson = await matchesRes.json();
-      let payload = detailsJson;
-
-      if (detailsJson.data?.segments && detailsJson.data.segments.length > 0) {
-        payload = detailsJson.data.segments[0];
-      } else if (detailsJson.segments && detailsJson.segments.length > 0) {
-        payload = detailsJson.segments[0];
-      } else if (detailsJson.data) {
-        payload = Array.isArray(detailsJson.data)
-          ? detailsJson.data[0]
-          : detailsJson.data;
-      } else if (Array.isArray(detailsJson) && detailsJson.length > 0) {
-        payload = detailsJson[0];
-      }
-
-      const infoObj = payload.info || payload;
+      console.log("Team Details vom Server:", detailsJson);
+      console.log("Matches vom Server:", matchesJson);
+      const segments = detailsJson.data?.segments || [];
+      const teamData = segments.length > 0 ? segments[0] : {};
 
       const info = {
-        name: infoObj.name || infoObj.title || "Unbekanntes Team",
-        logo: infoObj.logo || infoObj.img || "",
+        name: teamData.name || "Unbekanntes Team",
+        logo: teamData.logo || undefined,
       };
 
-      const roster = payload.roster || payload.players || [];
+      const roster = teamData.roster || [];
+      const mData = matchesJson.data?.segments || [];
 
-      console.log("GEFUNDENER PAYLOAD:", payload);
+      const allMappedMatches: MatchProps[] = mData.map(
+        (m: VlrApiMatch, i: number) => {
+          const t1Name =
+            (typeof m.team1 === "object" ? m.team1?.name : m.team1) || "TBD";
+          const t2Name =
+            (typeof m.team2 === "object" ? m.team2?.name : m.team2) || "TBD";
 
-      const mData =
-        matchesJson.data?.segments ||
-        matchesJson.segments ||
-        matchesJson.data ||
-        [];
-      const allMappedMatches: MatchProps[] = mData.map((m: any, i: number) => {
-        const t1Name = m.team1?.name || m.team1 || "TBD";
-        const t2Name = m.team2?.name || m.team2 || "TBD";
+          const score = m.score || "";
+          const scores = score.split(":");
+          const isCompleted =
+            scores.length === 2 &&
+            scores[0].trim() !== "" &&
+            scores[1].trim() !== "";
 
-        let s1 = "-";
-        let s2 = "-";
-        let isCompleted = false;
+          // Rohformat: "2026/06/012:00 am"
+          const rawDate = (m.date || "").replace(
+            /(\d{4}\/\d{2}\/\d{2})(\d)/,
+            "$1 $2",
+          );
+          const parsedDate = rawDate ? new Date(rawDate) : null;
 
-        if (m.score && typeof m.score === "string" && m.score.includes(":")) {
-          const scores = m.score.split(":");
-          s1 = scores[0];
-          s2 = scores[1];
-          isCompleted = true;
-        }
+          let relativeTime = m.date || "Unbekannt";
+          if (parsedDate && !isNaN(parsedDate.getTime())) {
+            const diffMs = Date.now() - parsedDate.getTime();
+            const diffMinutes = Math.floor(diffMs / 1000 / 60);
+            const diffHours = Math.floor(diffMinutes / 60);
+            const diffDays = Math.floor(diffHours / 24);
 
-        return {
-          id: m.match_id || String(i),
-          team1: t1Name,
-          team2: t2Name,
-          logo1: getTeamLogoPath(t1Name),
-          logo2: getTeamLogoPath(t2Name),
-          score1: s1,
-          score2: s2,
-          time: m.time || m.duration || (isCompleted ? "Beendet" : "TBD"),
-          eta: m.eta || "",
-          status: isCompleted ? "completed" : "upcoming",
-          date: m.date || m.event || "Match",
-        };
-      });
+            if (diffDays >= 1) {
+              relativeTime = `${diffDays}d ago`;
+            } else if (diffHours >= 1) {
+              relativeTime = `${diffHours}h ago`;
+            } else if (diffMinutes >= 1) {
+              relativeTime = `${diffMinutes}m ago`;
+            } else {
+              relativeTime = "Gerade eben";
+            }
+          }
+
+          return {
+            id: m.match_id || String(i),
+            team1: t1Name,
+            team2: t2Name,
+            logo1: getTeamLogoPath(t1Name),
+            logo2: getTeamLogoPath(t2Name),
+            score1: isCompleted ? scores[0].trim() : "-",
+            score2: isCompleted ? scores[1].trim() : "-",
+            time: relativeTime,
+            eta: "",
+            status: m.result || isCompleted ? "completed" : "upcoming",
+            date: m.event || "VCT",
+          };
+        },
+      );
 
       const upcoming = allMappedMatches.filter((m) => m.status === "upcoming");
       const completed = allMappedMatches.filter(
