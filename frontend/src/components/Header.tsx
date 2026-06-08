@@ -1,3 +1,4 @@
+"use client";
 import { SearchBar } from "./SearchBar";
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
