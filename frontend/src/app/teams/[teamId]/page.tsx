@@ -7,6 +7,7 @@ export function generateStaticParams() {
   }));
 }
 
-export default function Page() {
-  return <TeamDetailView />;
+export default async function Page({ params }: { params: { teamId: string } }) {
+  const { teamId } = await params;
+  return <TeamDetailView teamId={teamId} />;
 }

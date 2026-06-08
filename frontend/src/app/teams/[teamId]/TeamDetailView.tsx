@@ -1,39 +1,13 @@
-"use client";
-
-import { useRouter, useParams, usePathname } from "next/navigation";
 import { MatchCard } from "../../../components/MatchCard";
-import { TeamDetailSkeleton } from "../../../components/TeamDetailSkeleton";
-import { useTeamDetails } from "../../../hooks/useTeamDetails";
-import { useFavoriteTeam } from "../../../hooks/useFavoriteTeam";
 import { RosterMember, isStaff as checkIfStaff } from "../../../types";
+import Link from "next/link";
+import { FavoriteButton } from "./FavoriteButton";
 
-export default function TeamDetailView() {
-  const router = useRouter();
-  const params = useParams<{ teamId: string }>();
-  const teamId = params?.teamId || null;
+export default async function TeamDetailView({ teamId }: { teamId: string }) {
+  const res = await fetch(`http://localhost:8000/api/teams/${teamId}`, {
+  });
 
-  const { isFavorite, toggleFavorite } = useFavoriteTeam(teamId);
-  const {
-    teamInfo,
-    teamRoster,
-    teamMatches,
-    teamUpcoming,
-    isLoadingTeamDetail,
-    isError,
-  } = useTeamDetails(teamId);
-
-  if (isLoadingTeamDetail) {
-    return <TeamDetailSkeleton />;
-  }
-
-  if (isError) {
-    return (
-      <div className="flex justify-center items-center py-32 text-red-500 font-bold bg-red-50 dark:bg-red-900/10 rounded-3xl mt-10">
-        Fehler beim Laden des Teams! Bitte versuche es später nochmal.
-      </div>
-    );
-  }
-
+  const { teamInfo, teamRoster, teamMatches, teamUpcoming } = await res.json();
   const activePlayers: RosterMember[] = [];
   const staffAndSubs: RosterMember[] = [];
 
@@ -81,12 +55,9 @@ export default function TeamDetailView() {
     const isValidAvatar = avatarUrl !== "" && !avatarUrl.includes("default");
 
     return (
-      <button
-        onClick={() => {
-          if (member.id) router.push(`/players/${member.id}`);
-        }}
-        disabled={!member.id}
-        className="w-full text-left flex items-center gap-3 p-3 border-b border-gray-100 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors disabled:opacity-75 disabled:cursor-not-allowed group"
+      <Link
+        href={member.id ? `/players/${member.id}` : "#"}
+        className={`w-full text-left flex items-center gap-3 p-3 border-b border-gray-100 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${!member.id ? "opacity-75 cursor-not-allowed" : ""}`}
       >
         <div className="relative flex items-center shrink-0 w-10 h-10">
           <img
@@ -146,14 +117,14 @@ export default function TeamDetailView() {
             {roleTag}
           </span>
         )}
-      </button>
+      </Link>
     );
   };
 
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300">
-      <button
-        onClick={() => router.push("/teams")}
+      <Link
+        href="/teams"
         className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors"
       >
         <svg
@@ -169,9 +140,8 @@ export default function TeamDetailView() {
             d="M10 19l-7-7m0 0l7-7m-7 7h18"
           />
         </svg>
-        Zurück zur Team-Übersicht
-      </button>
-
+      </Link>
+      Zurück zur Team-Übersicht
       {/* HEADER (Logo & Name) */}
       <div className="flex flex-col md:flex-row items-center md:items-start gap-8 mb-12 bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="w-32 h-32 shrink-0 bg-gray-50 dark:bg-gray-800 rounded-2xl p-4 flex items-center justify-center border border-gray-100 dark:border-gray-700 shadow-inner">
@@ -187,35 +157,7 @@ export default function TeamDetailView() {
             <h2 className="text-4xl md:text-5xl font-black text-gray-900 dark:text-white tracking-tight">
               {teamInfo?.name}
             </h2>
-
-            {/* MUTATION BUTTON */}
-            <button
-              onClick={() => toggleFavorite.mutate()}
-              disabled={toggleFavorite.isPending} // Sperren, während er mit dem Server redet
-              className={`p-2 rounded-full transition-all duration-300 ${
-                isFavorite
-                  ? "bg-yellow-100 text-yellow-500 dark:bg-yellow-900/30 dark:text-yellow-400 scale-110 shadow-sm"
-                  : "bg-gray-100 text-gray-400 hover:text-yellow-500 dark:bg-gray-800 dark:hover:text-yellow-400"
-              } ${toggleFavorite.isPending ? "opacity-50 cursor-wait" : ""}`}
-              title={
-                isFavorite ? "Aus Favoriten entfernen" : "Als Favorit markieren"
-              }
-            >
-              {/* SVG Stern Icon */}
-              <svg
-                className="w-8 h-8"
-                fill={isFavorite ? "currentColor" : "none"}
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={isFavorite ? 0 : 2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                />
-              </svg>
-            </button>
+            <FavoriteButton teamId={teamId} />
           </div>
 
           <span className="inline-block px-4 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold rounded-full text-sm">
@@ -223,7 +165,6 @@ export default function TeamDetailView() {
           </span>
         </div>
       </div>
-
       {/* RASTER: LINKS MATCHES / RECHTS ROSTER */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
         {/* LINKE SPALTE: MATCHES */}
