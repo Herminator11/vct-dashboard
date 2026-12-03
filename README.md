@@ -19,7 +19,7 @@ cd vlrggapi
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python main.py
+uvicorn main:app --port 8000
 
 ### 3. Frontend starten (Terminal 2)
 cd frontend

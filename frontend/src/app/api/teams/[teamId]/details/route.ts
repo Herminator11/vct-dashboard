@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { PYTHON_API_URL, invalidId, isValidId } from "@/lib/upstream";
 export async function GET(_: Request, { params }: { params: Promise<{ teamId: string }> }) {
   const { teamId } = await params;
+  if (!isValidId(teamId)) return invalidId();
   try {
-    const response = await fetch(`http://127.0.0.1:8000/v2/team?id=${teamId}`);
+    const response = await fetch(`${PYTHON_API_URL}/v2/team?id=${teamId}`);
     const data = await response.json();
     return NextResponse.json(data);
   } catch {

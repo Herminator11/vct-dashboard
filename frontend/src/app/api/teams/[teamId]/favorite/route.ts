@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
 import { getJwtSecret } from "@/lib/auth";
+import { VCT_TEAMS } from "@/constants/teams";
 
 // JWT aus Header lesen und verifizieren
 async function getUserId(request: Request): Promise<string | null> {
@@ -52,6 +53,10 @@ export async function POST(
       { error: "Nicht eingeloggt" },
       { status: 401 }
     );
+  }
+
+  if (!VCT_TEAMS.some((team) => team.id === teamId)) {
+    return NextResponse.json({ error: "Unbekanntes Team" }, { status: 400 });
   }
 
   try {
