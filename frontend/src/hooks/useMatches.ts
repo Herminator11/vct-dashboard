@@ -13,7 +13,7 @@ export function useMatches(selectedEventId: string | null) {
       setIsLoadingMatches(true);
       setEventMatchesByDate({}); 
       try {
-        const response = await fetch(`http://localhost:3000/api/events/${selectedEventId}/matches`);
+        const response = await fetch(`/api/events/${selectedEventId}/matches`);
         const json = await response.json();
         console.log("[useMatches] fetched:", json);
         if (!isActive) return;

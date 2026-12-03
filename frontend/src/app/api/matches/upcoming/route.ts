@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { PYTHON_API_URL } from "@/lib/upstream";
 export async function GET() {
   try {
-    const response = await fetch("http://127.0.0.1:8000/v2/match?q=upcoming");
+    const response = await fetch(`${PYTHON_API_URL}/v2/match?q=upcoming`);
     if (!response.ok) {
       return NextResponse.json({ error: `Python Server meldet: ${response.status}` }, { status: response.status });
     }

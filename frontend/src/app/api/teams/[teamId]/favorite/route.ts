@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
-
-const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "vct-dashboard-secret-key-change-in-production"
-);
+import { getJwtSecret } from "@/lib/auth";
+import { VCT_TEAMS } from "@/constants/teams";
 
 // JWT aus Header lesen und verifizieren
 async function getUserId(request: Request): Promise<string | null> {
   const auth = request.headers.get("Authorization");
   if (!auth?.startsWith("Bearer ")) return null;
+  const secret = getJwtSecret();
   try {
     const token = auth.slice(7);
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, secret);
     return payload.userId as string;
   } catch {
     return null;
@@ -54,6 +53,10 @@ export async function POST(
       { error: "Nicht eingeloggt" },
       { status: 401 }
     );
+  }
+
+  if (!VCT_TEAMS.some((team) => team.id === teamId)) {
+    return NextResponse.json({ error: "Unbekanntes Team" }, { status: 400 });
   }
 
   try {

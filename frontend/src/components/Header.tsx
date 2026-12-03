@@ -2,6 +2,7 @@ import { SearchBar } from "./SearchBar";
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
+import { AUTH_CHANGE_EVENT } from "../utils/authEvent";
 
 export function Header({
   userName,
@@ -40,6 +41,7 @@ export function Header({
         if (data.token) {
           localStorage.setItem("authToken", data.token);
         }
+        window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
         setShowLogin(false);
         setFormData({ username: "", password: "" });
       } else {
@@ -114,6 +116,7 @@ export function Header({
                     onLogout();
                     localStorage.removeItem("userName");
                     localStorage.removeItem("authToken");
+                    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
                   }}
                   className="bg-gray-200 hover:bg-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-white px-4 py-2 rounded-xl font-bold transition-colors text-sm"
                 >

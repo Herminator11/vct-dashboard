@@ -11,5 +11,8 @@ RUN apt-get update \
 
 COPY . .
 
+# Im Container auf allen Interfaces lauschen; der Port wird in compose nur lokal veröffentlicht
+ENV HOST=0.0.0.0
+
 CMD ["python", "main.py"]
 HEALTHCHECK --interval=5s --timeout=3s CMD curl --fail http://127.0.0.1:3001/health || exit 1

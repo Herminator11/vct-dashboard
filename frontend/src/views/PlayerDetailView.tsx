@@ -43,7 +43,7 @@ export function PlayerDetailView() {
 
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300">
-      <button onClick={() => router.push("/")} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
+      <button onClick={() => router.back()} className="flex items-center gap-2 text-gray-500 hover:text-red-500 font-semibold mb-8 transition-colors">
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
         Zurück
       </button>

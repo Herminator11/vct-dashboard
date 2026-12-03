@@ -78,18 +78,21 @@ export function useTeamDetails(selectedTeamId: string | null) {
           let relativeTime = m.date || "Unbekannt";
           if (parsedDate && !isNaN(parsedDate.getTime())) {
             const diffMs = Date.now() - parsedDate.getTime();
-            const diffMinutes = Math.floor(diffMs / 1000 / 60);
+            const diffMinutes = Math.floor(Math.abs(diffMs) / 1000 / 60);
             const diffHours = Math.floor(diffMinutes / 60);
             const diffDays = Math.floor(diffHours / 24);
 
-            if (diffDays >= 1) {
-              relativeTime = `${diffDays}d ago`;
-            } else if (diffHours >= 1) {
-              relativeTime = `${diffHours}h ago`;
-            } else if (diffMinutes >= 1) {
-              relativeTime = `${diffMinutes}m ago`;
-            } else {
+            if (diffMinutes < 1) {
               relativeTime = "Gerade eben";
+            } else {
+              const amount =
+                diffDays >= 1
+                  ? `${diffDays}d`
+                  : diffHours >= 1
+                    ? `${diffHours}h`
+                    : `${diffMinutes}m`;
+              // Negative Differenz = Match liegt in der Zukunft
+              relativeTime = diffMs < 0 ? `in ${amount}` : `${amount} ago`;
             }
           }
 
