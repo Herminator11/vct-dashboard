@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { AUTH_CHANGE_EVENT } from "../utils/authEvent";
+import { useAuthDialog } from "../components/AuthDialogContext";
 
 export function useFavoriteTeam(teamId: string | null) {
   const [isFavorite, setIsFavorite] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const openLogin = useAuthDialog();
 
   const getAuthHeaders = (): Record<string, string> => {
     const token = localStorage.getItem("authToken");
@@ -51,7 +54,7 @@ export function useFavoriteTeam(teamId: string | null) {
     if (!teamId) return;
     const token = localStorage.getItem("authToken");
     if (!token) {
-      alert("Bitte zuerst einloggen!");
+      toast("Zum Speichern von Favoriten bitte anmelden.", { action: { label: "Anmelden", onClick: openLogin } });
       return;
     }
     setIsPending(true);
@@ -65,7 +68,7 @@ export function useFavoriteTeam(teamId: string | null) {
         localStorage.removeItem("userName");
         localStorage.removeItem("authToken");
         window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
-        alert("Bitte erneut einloggen!");
+        toast.error("Deine Anmeldung ist abgelaufen.", { action: { label: "Anmelden", onClick: openLogin } });
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -73,6 +76,7 @@ export function useFavoriteTeam(teamId: string | null) {
       setIsFavorite(data.isFavorite);
     } catch (error) {
       console.error("Fehler beim Favorit setzen:", error);
+      toast.error("Favorit konnte nicht gespeichert werden.");
     } finally {
       setIsPending(false);
     }
