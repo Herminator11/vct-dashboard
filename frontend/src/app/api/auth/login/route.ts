@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { SignJWT } from "jose";
-
-const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "vct-dashboard-secret-key-change-in-production"
-);
+import { getJwtSecret, hashPassword, isHashed, verifyPassword } from "@/lib/auth";
 
 export async function POST(request: Request) {
   const { username, password } = await request.json();
@@ -14,6 +11,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    const secret = getJwtSecret();
+
     // User suchen
     let user = await prisma.user.findUnique({
       where: { email: username },
@@ -24,22 +23,29 @@ export async function POST(request: Request) {
       user = await prisma.user.create({
         data: {
           email: username,
-          password: password, // In Produktion: bcrypt verwenden!
+          password: await hashPassword(password),
           name: username,
         },
       });
-    } else if (user.password !== password) {
+    } else if (!(await verifyPassword(password, user.password))) {
       return NextResponse.json(
         { success: false, message: "Falsches Passwort!" },
         { status: 401 }
       );
     }
 
+    if (!isHashed(user.password)) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { password: await hashPassword(password) },
+      });
+    }
+
     // JWT generieren
     const token = await new SignJWT({ userId: user.id, email: user.email })
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("7d")
-      .sign(SECRET);
+      .sign(secret);
 
     return NextResponse.json({
       success: true,

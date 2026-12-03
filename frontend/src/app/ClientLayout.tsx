@@ -1,13 +1,16 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Header } from "../components/Header";
+import { AUTH_CHANGE_EVENT } from "../utils/authEvent";
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [userName, setUserName] = useState<string | null>(null);
 
   useEffect(() => {
-    const stored = localStorage.getItem("userName");
-    if (stored) setUserName(stored);
+    const sync = () => setUserName(localStorage.getItem("userName"));
+    sync();
+    window.addEventListener(AUTH_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, sync);
   }, []);
 
   return (

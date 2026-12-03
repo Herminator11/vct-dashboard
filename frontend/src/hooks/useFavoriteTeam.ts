@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { AUTH_CHANGE_EVENT } from "../utils/authEvent";
 
 export function useFavoriteTeam(teamId: string | null) {
   const [isFavorite, setIsFavorite] = useState(false);
@@ -15,15 +16,34 @@ export function useFavoriteTeam(teamId: string | null) {
     return headers;
   };
 
-  // Beim Laden: aktuellen Favorit-Status vom Server holen
+  // Bei Teamwechsel, Login und Logout: Favorit-Status neu vom Server holen
   useEffect(() => {
-    if (!teamId) return;
-    fetch(`/api/teams/${teamId}/favorite`, {
-      headers: getAuthHeaders(),
-    })
-      .then((res) => res.json())
-      .then((data) => setIsFavorite(data.isFavorite ?? false))
-      .catch(() => setIsFavorite(false));
+    let controller = new AbortController();
+
+    const load = () => {
+      controller.abort();
+      controller = new AbortController();
+      setIsFavorite(false);
+      if (!teamId || !localStorage.getItem("authToken")) return;
+      fetch(`/api/teams/${teamId}/favorite`, {
+        headers: getAuthHeaders(),
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) setIsFavorite(data.isFavorite ?? false);
+        })
+        .catch((error) => {
+          if (error.name !== "AbortError") console.error("Fehler beim Favorit laden:", error);
+        });
+    };
+
+    load();
+    window.addEventListener(AUTH_CHANGE_EVENT, load);
+    return () => {
+      window.removeEventListener(AUTH_CHANGE_EVENT, load);
+      controller.abort();
+    };
   }, [teamId]);
 
   // Favorit toggeln
@@ -40,11 +60,16 @@ export function useFavoriteTeam(teamId: string | null) {
         method: "POST",
         headers: getAuthHeaders(),
       });
-      const data = await res.json();
       if (res.status === 401) {
-        alert("Bitte zuerst einloggen!");
+        // Token abgelaufen oder ungültig: ausloggen
+        localStorage.removeItem("userName");
+        localStorage.removeItem("authToken");
+        window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+        alert("Bitte erneut einloggen!");
         return;
       }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
       setIsFavorite(data.isFavorite);
     } catch (error) {
       console.error("Fehler beim Favorit setzen:", error);

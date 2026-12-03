@@ -24,6 +24,7 @@ python main.py
 ### 3. Frontend starten (Terminal 2)
 cd frontend
 npm install
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env.local
 npx prisma generate
 npx prisma db push
 npm run dev

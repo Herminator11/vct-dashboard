@@ -10,7 +10,7 @@ export function usePlayerDetails(playerId: string | null) {
     const fetchPlayer = async () => {
       setIsLoadingPlayer(true);
       try {
-        const res = await fetch(`http://localhost:3000/api/players/${playerId}`);
+        const res = await fetch(`/api/players/${playerId}`);
         const json = await res.json();
         console.log("[usePlayerDetails] fetched:", json);
         if (!isActive) return;
