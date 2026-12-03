@@ -26,8 +26,14 @@ cd frontend
 npm install
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env.local
 npx prisma generate
-npx prisma db push
+npx prisma migrate deploy
 npm run dev
+
+Beim allerersten Start lädt das Frontend die Teamliste aller VCT-2027-Events von vlr.gg. Das dauert einige Minuten; bis dahin zeigt die Teamseite „wird geladen“. Danach wird die Liste im Hintergrund alle 6 Stunden aufgefrischt.
+
+## Tests
+cd vlrggapi && pytest -q
+cd frontend && npm test
 
 ## Technologien
 - Next.js 16
