@@ -384,15 +384,14 @@ def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
 def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
     """Parse callback for scrape_multiple_pages — match results."""
     page_results = []
-    # Walk labels and items in document order so each item gets the last date label.
-    nodes = html.css(".wf-label.mod-large, a.wf-module-item")
-    date_str = ""
+    # Each date label is followed by the card holding that day's items. A comma selector
+    # would not help here: selectolax groups its matches by selector, not document order.
+    pairs = _label_cards(html)
+    items = [
+        (date_str, item) for date_str, card in pairs for item in card.css("a.wf-module-item")
+    ] if pairs else [("", item) for item in html.css("a.wf-module-item")]
 
-    for item in nodes:
-        if "wf-label" in item.attributes.get("class", ""):
-            # first line only: the label also holds a "Today"/"Yesterday" tag
-            date_str = clean_date_label(item.text())
-            continue
+    for date_str, item in items:
         try:
             url_path = item.attributes["href"]
             eta = item.css_first("div.ml-eta").text() + " ago"

@@ -246,6 +246,21 @@ def test_results_page_includes_timestamp_event_and_series():
     assert results[1]["unix_timestamp"] == "2026-12-03 11:00:00"
 
 
+def test_results_page_uses_the_date_label_above_each_item():
+    # selectolax returns comma-selector matches grouped by selector, not in document order
+    set_display_offset(timedelta(hours=9))
+    html = (Path(__file__).parent / "fixtures" / "results_page.html").read_text()
+    second = '<a href="/796766/'
+    html = html.replace(
+        second,
+        '</div><div class="wf-label mod-large">Wed, December 2, 2026</div><div class="wf-card">' + second,
+    )
+
+    results = _parse_results_page(HTMLParser(html), 1)
+
+    assert [r["unix_timestamp"] for r in results] == ["2026-12-03 01:30:00", "2026-12-02 11:00:00"]
+
+
 def test_results_page_without_offset_or_fallback_zone_gives_empty_timestamp():
     results = _parse_results_page(_results_html(), 1)
     assert [r["unix_timestamp"] for r in results] == ["", ""]
