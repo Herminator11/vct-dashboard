@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../components/MatchCard";
 import { resolveLogo } from "../utils/teamLogo";
+import { normalizeLogo } from "../lib/vct";
 import { formatRelative } from "../utils/format";
 
 interface VlrTeamObj {
@@ -51,7 +52,7 @@ export function useTeamDetails(selectedTeamId: string | null) {
 
       const info = {
         name: teamData.name || "Unbekanntes Team",
-        logo: teamData.logo || undefined,
+        logo: resolveLogo({ name: teamData.name || "", logo: normalizeLogo(teamData.logo) }, teamData.name || "") || undefined,
       };
 
       const roster = teamData.roster || [];
@@ -87,8 +88,14 @@ export function useTeamDetails(selectedTeamId: string | null) {
             id: m.match_id || String(i),
             team1: t1Name,
             team2: t2Name,
-            logo1: resolveLogo(null, t1Name),
-            logo2: resolveLogo(null, t2Name),
+            logo1: resolveLogo(
+              typeof m.team1 === "object" && m.team1 ? { name: t1Name, logo: normalizeLogo(m.team1.logo) } : null,
+              t1Name,
+            ),
+            logo2: resolveLogo(
+              typeof m.team2 === "object" && m.team2 ? { name: t2Name, logo: normalizeLogo(m.team2.logo) } : null,
+              t2Name,
+            ),
             score1: isCompleted ? scores[0].trim() : "-",
             score2: isCompleted ? scores[1].trim() : "-",
             time,

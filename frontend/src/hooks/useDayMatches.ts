@@ -68,7 +68,7 @@ export function useDayMatches(day: Day, favoriteIds?: Set<string>) {
       fetchJson(
         `/api/matches/day?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
         signal,
-      ) as Promise<{ matches: DayMatch[]; directoryReady: boolean }>,
+      ) as Promise<{ matches: DayMatch[]; directoryReady: boolean; truncated?: boolean }>,
   });
 
   const matches = data?.matches ?? [];
@@ -87,5 +87,6 @@ export function useDayMatches(day: Day, favoriteIds?: Set<string>) {
     refetch,
     // Ohne Antwort nichts behaupten: der Hinweis erscheint erst, wenn die API "nicht bereit" meldet
     directoryReady: data?.directoryReady ?? true,
+    truncated: data?.truncated ?? false,
   };
 }

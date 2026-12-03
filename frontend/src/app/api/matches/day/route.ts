@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { inRange, parseUtcTimestamp, toDayMatch } from "@/lib/dayMatches";
+import { collectMatches, type Source } from "@/lib/collectMatches";
 import { loadTeamIndex } from "@/lib/loadTeamIndex";
 import type { TeamIndex } from "@/lib/teamIndex";
 import { PYTHON_API_URL } from "@/lib/upstream";
 import type { DayMatch } from "@/types";
 
 const MAX_SPAN_MS = 48 * 60 * 60 * 1000;
-const MAX_PAGES = 5;
 
-type Source = "upcoming" | "results";
 const QUERY: Record<Source, string> = { upcoming: "upcoming_extended", results: "results" };
 
 class UpstreamError extends Error {}
@@ -26,26 +24,6 @@ async function fetchPage(source: Source, page: number): Promise<unknown[]> {
   const segments = (await response.json().catch(() => null))?.data?.segments;
   if (!Array.isArray(segments)) throw new UpstreamError(`${source} Seite ${page}: unerwartetes Format`);
   return segments;
-}
-
-// upcoming ist aufsteigend, results absteigend nach Datum sortiert: Seite für Seite laden, bis eine
-// Seite über den Bereich hinausreicht (upcoming: spätester Start >= to; results: frühester < from)
-async function collect(source: Source, from: Date, to: Date, index: TeamIndex): Promise<DayMatch[]> {
-  const matches: DayMatch[] = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const items = await fetchPage(source, page);
-    if (items.length === 0) break;
-    for (const item of items) {
-      const match = toDayMatch(item, source, index);
-      if (match && inRange(match, from, to)) matches.push(match);
-    }
-    const times = items
-      .map((item) => parseUtcTimestamp((item as { unix_timestamp?: unknown } | null)?.unix_timestamp)?.getTime())
-      .filter((time): time is number => time !== undefined);
-    if (times.length === 0) continue;
-    if (source === "upcoming" ? Math.max(...times) >= to.getTime() : Math.min(...times) < from.getTime()) break;
-  }
-  return matches;
 }
 
 const parseDate = (value: string | null): Date | null => {
@@ -72,13 +50,17 @@ export async function GET(request: NextRequest) {
 
   try {
     const [upcoming, results] = await Promise.all([
-      collect("upcoming", from, to, index),
-      collect("results", from, to, index),
+      collectMatches("upcoming", from, to, index, fetchPage),
+      collectMatches("results", from, to, index, fetchPage),
     ]);
     // Ein Match kann kurz in beiden Listen stehen; das Ergebnis gewinnt
     const byId = new Map<string, DayMatch>();
-    for (const match of [...upcoming, ...results]) byId.set(match.id, match);
-    return NextResponse.json({ matches: [...byId.values()], directoryReady });
+    for (const match of [...upcoming.matches, ...results.matches]) byId.set(match.id, match);
+    return NextResponse.json({
+      matches: [...byId.values()],
+      directoryReady,
+      truncated: upcoming.truncated || results.truncated,
+    });
   } catch (error) {
     if (error instanceof UpstreamError) {
       console.error("[matches/day]", error.message);

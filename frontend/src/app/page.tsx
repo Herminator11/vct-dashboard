@@ -18,7 +18,7 @@ const countLabel = (count: number) => `${count} ${count === 1 ? "Match" : "Match
 function DayMatches({ day }: { day: Day }) {
   // "Deine Teams" gibt es nur für angemeldete Nutzer
   const { ids, isLoggedIn } = useFavorites();
-  const { groups, favorites, isLoading, isError, refetch, directoryReady } = useDayMatches(day, isLoggedIn ? ids : undefined);
+  const { groups, favorites, isLoading, isError, refetch, directoryReady, truncated } = useDayMatches(day, isLoggedIn ? ids : undefined);
 
   if (isError) return <ErrorState message="Die Matches konnten nicht geladen werden." onRetry={() => refetch()} />;
   if (isLoading) return <MatchListSkeleton rows={5} />;
@@ -28,6 +28,11 @@ function DayMatches({ day }: { day: Day }) {
       {!directoryReady && (
         <p role="status" className="rounded-lg border bg-card p-3 text-sm text-muted-foreground">
           Teamliste wird geladen, Logos und Links folgen.
+        </p>
+      )}
+      {truncated && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Nicht alle Matches dieses Tages konnten geladen werden.
         </p>
       )}
       {favorites.length > 0 && (

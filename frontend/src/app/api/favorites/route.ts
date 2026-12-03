@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getUserId } from "@/lib/session";
 import { buildFavoriteTeams } from "@/lib/favorites";
-import { toDirectoryTeam } from "@/lib/teamDirectory";
+import { seedPartners, toDirectoryTeam } from "@/lib/teamDirectory";
 
 // GET: Alle Favoriten des angemeldeten Nutzers als Verzeichnisteams
 export async function GET(request: Request) {
@@ -12,6 +12,8 @@ export async function GET(request: Request) {
   }
 
   try {
+    // Alte Favoriten ohne teamName lösen sich über die Partnerzeilen auf, auch beim ersten Besuch
+    await seedPartners();
     const favorites = await prisma.favoriteTeam.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },

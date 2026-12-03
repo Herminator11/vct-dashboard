@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     const [rows, total, directoryReady] = await Promise.all([
       prisma.team.findMany({
         where,
-        orderBy: [{ isPartner: "desc" }, { normalizedName: "asc" }],
+        orderBy: [{ isPartner: "desc" }, { normalizedName: "asc" }, { id: "asc" }],
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),

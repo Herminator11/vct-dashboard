@@ -29,6 +29,8 @@ npx prisma generate
 npx prisma migrate deploy
 npm run dev
 
+Wer die Datenbank früher mit `npx prisma db push` angelegt hat, führt vor `migrate deploy` einmal `npx prisma migrate resolve --applied 20260606085158_init_users_and_favorites` aus.
+
 Beim allerersten Start lädt das Frontend die Teamliste aller VCT-2027-Events von vlr.gg. Das dauert einige Minuten; bis dahin zeigt die Teamseite „wird geladen“. Danach wird die Liste im Hintergrund alle 6 Stunden aufgefrischt.
 
 ## Tests

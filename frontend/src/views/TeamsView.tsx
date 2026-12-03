@@ -31,7 +31,7 @@ export function TeamsView() {
       <h1 className="mb-4 text-2xl font-semibold">Teams</h1>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-72">
-          <label htmlFor="team-search" className="mb-1 block text-sm font-medium">Team suchen</label>
+          <label htmlFor="team-search" className="mb-1 block text-sm font-semibold">Team suchen</label>
           <Input id="team-search" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Teamname eingeben" autoComplete="off" />
         </div>
         <div role="group" aria-label="Teamauswahl" className="flex gap-2">
