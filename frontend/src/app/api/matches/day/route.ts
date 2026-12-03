@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { inRange, parseUtcTimestamp, toDayMatch } from "@/lib/dayMatches";
-import { buildTeamIndex, type TeamIndex } from "@/lib/teamIndex";
-import { getDirectory, isDirectoryReady, prepareDirectory } from "@/lib/teamDirectory";
+import { loadTeamIndex } from "@/lib/loadTeamIndex";
+import type { TeamIndex } from "@/lib/teamIndex";
 import { PYTHON_API_URL } from "@/lib/upstream";
 import type { DayMatch } from "@/types";
 
@@ -65,10 +65,7 @@ export async function GET(request: NextRequest) {
   let index: TeamIndex;
   let directoryReady: boolean;
   try {
-    await prepareDirectory();
-    const [teams, ready] = await Promise.all([getDirectory(), isDirectoryReady()]);
-    index = buildTeamIndex(teams);
-    directoryReady = ready;
+    ({ index, directoryReady } = await loadTeamIndex());
   } catch {
     return NextResponse.json({ error: "Fehler beim Laden des Teamverzeichnisses" }, { status: 500 });
   }

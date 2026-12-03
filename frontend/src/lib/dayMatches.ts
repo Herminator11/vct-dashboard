@@ -24,7 +24,7 @@ const score = (value: unknown): string | null => {
   return /^\d+$/.test(raw) ? raw : null;
 };
 
-function toTeam(rawName: unknown, index: TeamIndex, region: Region): MatchTeam {
+export function toTeam(rawName: unknown, index: TeamIndex, region: Region | null): MatchTeam {
   const name = text(rawName) || "TBD";
   const team = name === "TBD" ? null : resolveTeam(index, name, region);
   return { name, id: team?.id ?? null, logo: resolveLogo(team, name) };

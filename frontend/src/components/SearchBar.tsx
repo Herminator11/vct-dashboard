@@ -5,7 +5,7 @@ import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { TRACKED_EVENTS } from "../constants/events";
+import { useEvents } from "../hooks/useEvents";
 import { useSearch } from "../hooks/useSearch";
 import { resolveLogo } from "../utils/teamLogo";
 import { TeamLogo } from "./TeamLogo";
@@ -15,7 +15,8 @@ export function SearchBar() {
   const router = useRouter();
   const { searchQuery, setSearchQuery, teams, active, isLoadingSearch, isError, refetch } = useSearch();
   const needle = searchQuery.trim().toLowerCase();
-  const events = TRACKED_EVENTS.filter((event) => `${event.name} ${event.region}`.toLowerCase().includes(needle));
+  const { events: allEvents } = useEvents();
+  const events = allEvents.filter((event) => `${event.name} ${event.region}`.toLowerCase().includes(needle));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
