@@ -31,3 +31,16 @@ model FavoriteTeam {
 
   @@unique([userId, teamId])
 }
+
+model Team {
+  id             String   @id // vlr-Team-ID
+  name           String
+  normalizedName String
+  logo           String?
+  region         String // Region-Wert
+  isPartner      Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  @@index([normalizedName])
+  @@index([region])
+}
