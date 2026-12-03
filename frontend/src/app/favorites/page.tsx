@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { VCT_TEAMS } from "../../constants/teams";
+import type { DirectoryTeam, Region } from "../../types";
 import { TeamGrid } from "../../components/TeamGrid";
 import { BlockSkeleton, EmptyState, ErrorState } from "../../components/States";
 import { useAuthDialog } from "../../components/AuthDialogContext";
@@ -53,7 +54,10 @@ export default function FavoritesPage() {
     };
   }, [attempt]);
 
-  const teams = state.status === "ready" ? VCT_TEAMS.filter((team) => state.ids.includes(team.id)) : [];
+  // Übergang bis Task 8: Partnerliste als Verzeichnisteams
+  const teams: DirectoryTeam[] = state.status === "ready"
+    ? VCT_TEAMS.filter((team) => state.ids.includes(team.id)).map((team) => ({ id: team.id, name: team.name, logo: null, region: team.region as Region, isPartner: true }))
+    : [];
 
   return (
     <>
