@@ -1,14 +1,17 @@
 """
 Common HTML parsing utilities for VLR.GG scrapers
 """
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from utils.constants import VLR_DISPLAY_TIMEZONE
+
+logger = logging.getLogger(__name__)
 
 
 def extract_text_content(element, strip: bool = True) -> str:
@@ -292,6 +295,25 @@ def update_display_offset(entries, now: Optional[datetime] = None) -> Optional[t
     return offset
 
 
+def _fallback_zone() -> Optional[ZoneInfo]:
+    """VLR_DISPLAY_TIMEZONE as ZoneInfo; None if unset or invalid (logged, not raised)."""
+    if not VLR_DISPLAY_TIMEZONE:
+        return None
+    try:
+        return ZoneInfo(VLR_DISPLAY_TIMEZONE)
+    except (ZoneInfoNotFoundError, ValueError):
+        logger.warning("Ignoring invalid VLR_DISPLAY_TIMEZONE %r", VLR_DISPLAY_TIMEZONE)
+        return None
+
+
+def display_offset_is_stale(max_age: timedelta, now: Optional[datetime] = None) -> bool:
+    """True if there is no cached offset or it was measured longer than max_age ago."""
+    if _display_offset is None:
+        return True
+    now = now or datetime.now(timezone.utc)
+    return now - _display_offset[1] > max_age
+
+
 def combine_date_and_time(
     date_str: str,
     time_text: str,
@@ -314,8 +336,8 @@ def combine_date_and_time(
             return ""
         return (local - offset).strftime("%Y-%m-%d %H:%M:%S")
 
-    if VLR_DISPLAY_TIMEZONE:
-        display_tz = ZoneInfo(VLR_DISPLAY_TIMEZONE)
+    display_tz = _fallback_zone()
+    if display_tz is not None:
         local = _parse_naive_local(date_str, time_text, now.astimezone(display_tz).replace(tzinfo=None))
         if local is None:
             return ""

@@ -11,7 +11,7 @@ from api.scrapers.matches import (
     vlr_live_score,
     vlr_upcoming_matches,
 )
-from utils.html_parsers import calibrate_display_offset, get_display_offset, set_display_offset
+from utils.html_parsers import calibrate_display_offset, get_display_offset, parse_match_timestamp, set_display_offset
 from utils.cache_manager import cache_manager
 
 
@@ -353,3 +353,52 @@ async def test_results_bootstrap_calibrates_from_matches_page(monkeypatch):
 
     assert requested == ["https://www.vlr.gg/matches"]
     assert get_display_offset()[0] == timedelta(hours=9)
+
+
+def test_parse_match_timestamp_prefers_label_over_eta():
+    set_display_offset(timedelta(hours=9))
+    # eta "2h" is deliberately inconsistent with the 4:00 PM label: label must win
+    item = _upcoming_html([_upcoming_item("4:00 PM", "2h")]).css_first("a.wf-module-item")
+    assert parse_match_timestamp(item, "Thu, December 3, 2026 Today") == "2026-12-03 07:00:00"
+
+
+def test_parse_match_timestamp_falls_back_to_eta_without_offset(monkeypatch):
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    monkeypatch.setattr("utils.html_parsers.datetime", _FrozenDatetime(now))
+    item = _upcoming_html([_upcoming_item("4:00 PM", "2h")]).css_first("a.wf-module-item")
+    assert parse_match_timestamp(item, "Thu, December 3, 2026") == "2026-12-03 07:04:00"
+
+
+def test_invalid_env_timezone_does_not_drop_items(monkeypatch):
+    monkeypatch.setattr("utils.html_parsers.VLR_DISPLAY_TIMEZONE", "Not/AZone")
+    results = _parse_results_page(_results_html(), 1)
+    assert len(results) == 2
+    assert [r["unix_timestamp"] for r in results] == ["", ""]
+    upcoming = _parse_upcoming_page(_upcoming_html([_upcoming_item("TBD", "5h")]), 1)
+    assert len(upcoming) == 1
+
+
+@pytest.mark.anyio
+async def test_results_remeasure_offset_when_older_than_results_ttl(monkeypatch):
+    from api.scrapers import matches
+    from utils.constants import CACHE_TTL_RESULTS
+
+    calls = []
+
+    async def fake_calibrate(timeout):
+        calls.append(timeout)
+
+    async def fake_scrape(**kwargs):
+        return []
+
+    monkeypatch.setattr(matches, "_calibrate_from_upcoming_page", fake_calibrate)
+    monkeypatch.setattr(matches, "scrape_multiple_pages", fake_scrape)
+
+    fresh = datetime.now(timezone.utc)
+    stale = fresh - timedelta(seconds=CACHE_TTL_RESULTS + 5)
+    for measured_at, expected_calls in ((fresh, 0), (stale, 1)):
+        cache_manager.clear_all()
+        calls.clear()
+        set_display_offset(timedelta(hours=9), measured_at)
+        await matches.vlr_match_results()
+        assert len(calls) == expected_calls

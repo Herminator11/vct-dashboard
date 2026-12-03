@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from selectolax.parser import HTMLParser
 
@@ -25,7 +25,7 @@ from utils.html_parsers import (
     parse_eta_to_timedelta,
     clean_date_label,
     combine_date_and_time,
-    get_display_offset,
+    display_offset_is_stale,
     parse_match_timestamp,
     update_display_offset,
 )
@@ -517,7 +517,7 @@ async def vlr_match_results(
     cache_key = ("results", num_pages, from_page, to_page)
 
     async def build():
-        if get_display_offset() is None:
+        if display_offset_is_stale(timedelta(seconds=CACHE_TTL_RESULTS)):
             await _calibrate_from_upcoming_page(timeout)
         return await scrape_multiple_pages(
             base_url=f"{VLR_MATCHES_URL}/results",
