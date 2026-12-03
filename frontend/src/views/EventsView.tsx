@@ -3,7 +3,7 @@ import { useMatches } from "../hooks/useMatches";
 import { MatchCard } from "../components/MatchCard";
 import { EventCard } from "../components/EventCard";
 import { TRACKED_EVENTS } from "../constants/events";
-import { useRouter, useParams, usePathname } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 
 export function EventsView() {
   const { eventId } = useParams<{ eventId?: string }>();

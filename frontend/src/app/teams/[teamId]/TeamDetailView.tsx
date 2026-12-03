@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useParams, usePathname } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { MatchCard } from "../../../components/MatchCard";
 import { TeamDetailSkeleton } from "../../../components/TeamDetailSkeleton";
 import { useTeamDetails } from "../../../hooks/useTeamDetails";

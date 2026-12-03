@@ -1,12 +1,7 @@
 "use client";
 import { getAgentImagePath } from "../utils/agentImage";
 import { usePlayerDetails } from "../hooks/usePlayerDetails";
-import { useRouter, useParams, usePathname } from "next/navigation";
-
-interface PlayerDetailViewProps {
-  playerData: any;
-  isLoadingPlayer: boolean;
-}
+import { useRouter, useParams } from "next/navigation";
 
 export function PlayerDetailView() {
   const { playerId } = useParams<{ playerId?: string }>();
