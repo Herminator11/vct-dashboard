@@ -86,3 +86,22 @@ export function groupByRegion(matches: DayMatch[]): { region: Region; matches: D
     matches: matches.filter((m) => m.region === region).sort(compareMatches),
   })).filter((group) => group.matches.length > 0);
 }
+
+export type Day = "yesterday" | "today" | "tomorrow";
+const DAY_OFFSET: Record<Day, number> = { yesterday: -1, today: 0, tomorrow: 1 };
+
+/** Beginn des gewählten lokalen Kalendertags und Beginn des Folgetags (lokale Zeitzone, DST-fest) */
+export function dayRange(day: Day, now: Date): { from: Date; to: Date } {
+  const date = now.getDate() + DAY_OFFSET[day];
+  return {
+    from: new Date(now.getFullYear(), now.getMonth(), date),
+    to: new Date(now.getFullYear(), now.getMonth(), date + 1),
+  };
+}
+
+/** Lokales Datum als "YYYY-MM-DD" */
+export const localDateKey = (now: Date): string =>
+  [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
+export const msUntilNextLocalMidnight = (now: Date): number =>
+  dayRange("tomorrow", now).from.getTime() - now.getTime();

@@ -1,17 +1,36 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { compareMatches, groupByRegion } from "../lib/dayMatches";
+import {
+  compareMatches,
+  dayRange,
+  groupByRegion,
+  localDateKey,
+  msUntilNextLocalMidnight,
+  type Day,
+} from "../lib/dayMatches";
 import type { DayMatch, MatchProps } from "../types";
 import { fetchJson } from "../utils/fetchJson";
 import { formatUtcTimestamp } from "../utils/format";
 
-export type Day = "yesterday" | "today" | "tomorrow";
-const OFFSET: Record<Day, number> = { yesterday: -1, today: 0, tomorrow: 1 };
+export type { Day };
 
-/** Beginn des gewählten lokalen Kalendertags und Beginn des Folgetags (Browser-Zeitzone, DST-fest) */
-export function dayRange(day: Day, now = new Date()): { from: Date; to: Date } {
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() + OFFSET[day]);
-  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + OFFSET[day] + 1);
-  return { from, to };
+/**
+ * Lokales Datum, das sich um Mitternacht ändert. Ohne das bliebe "Heute" nach Mitternacht auf dem
+ * Vortag stehen: der Refetch nutzt Key und queryFn der letzten Darstellung.
+ */
+function useLocalDateKey(): string {
+  const [dateKey, setDateKey] = useState(() => localDateKey(new Date()));
+  useEffect(() => {
+    const update = () => setDateKey(localDateKey(new Date()));
+    // +1 s Puffer; nach Ruhezustand oder gedrosseltem Hintergrund-Tab hilft die Sichtbarkeitsprüfung
+    const timer = setTimeout(update, msUntilNextLocalMidnight(new Date()) + 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [dateKey]);
+  return dateKey;
 }
 
 /** Adapter für MatchCard */
@@ -37,9 +56,12 @@ export function toMatchProps(m: DayMatch): MatchProps {
 
 /** Alle VCT-Matches eines lokalen Tages; favoriteIds (Task 8) füllt "Deine Teams" */
 export function useDayMatches(day: Day, favoriteIds?: Set<string>) {
-  const { from, to } = dayRange(day);
+  const dateKey = useLocalDateKey();
+  const [year, month, date] = dateKey.split("-").map(Number);
+  // Mittag als Bezug, damit keine Zeitumstellung den Tag verschiebt
+  const { from, to } = dayRange(day, new Date(year, month - 1, date, 12));
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["dayMatches", from.toISOString(), to.toISOString()],
+    queryKey: ["dayMatches", dateKey, day],
     retry: 1,
     refetchInterval: 60_000,
     queryFn: ({ signal }) =>
