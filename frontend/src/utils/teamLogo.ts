@@ -1,50 +1,13 @@
-import { VCT_TEAMS } from "../constants/teams";
-
-const teamToAbbrMap: Record<string, string> = VCT_TEAMS.reduce((acc, team) => {
-  acc[team.name.toLowerCase()] = team.tag.toLowerCase();
-  acc[team.tag.toLowerCase()] = team.tag.toLowerCase(); 
-  return acc;
-}, {} as Record<string, string>);
-
-const OVERRIDES: Record<string, string> = {
-  "team envy": "nv",
-  "envy": "nv",
-  "krü esports": "kru",
-  "kru esports": "kru",
-  "krü": "kru",
-  "kru": "kru",
-  "cloud9": "c9",
-  "c9": "c9",
-  "loud": "loud",
-  "loud esports": "loud"
-};
+import { findTeam, normalizeTeamName } from "./findTeam";
 
 export const getTeamLogoPath = (apiTeamName: string | undefined, apiLogoUrl?: string): string => {
   if (!apiTeamName || apiTeamName === "TBD") {
     return "/valorant.png";
   }
-  
-  const normalizedApiName = apiTeamName.toLowerCase().trim();
-  
-  let abbr = OVERRIDES[normalizedApiName];
 
-  if (!abbr) {
-    abbr = teamToAbbrMap[normalizedApiName];
-  }
-
-  if (!abbr) {
-    const foundKey = Object.keys(teamToAbbrMap).find(key => {
-      return normalizedApiName.includes(key) && key !== "loud"; 
-    });
-    
-    if (foundKey) {
-      abbr = teamToAbbrMap[foundKey];
-    }
-  }
-
-  if (abbr) {
-    const safeAbbr = abbr.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-    return `/logos/teams/${safeAbbr}.png`;
+  const team = findTeam(apiTeamName);
+  if (team) {
+    return `/logos/teams/${normalizeTeamName(team.tag)}.png`;
   }
 
   // API Fallback

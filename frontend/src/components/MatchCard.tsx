@@ -1,4 +1,4 @@
-import { VCT_TEAMS } from "../constants/teams";
+import { findTeam } from "../utils/findTeam";
 import { useRouter } from "next/navigation";
 
 export interface MatchProps {
@@ -24,7 +24,7 @@ export function MatchCard({ team1, team2, logo1, logo2, score1, score2, time, et
 
   const handleTeamClick = (e: React.MouseEvent<HTMLDivElement>, teamName: string) => {
     e.stopPropagation();
-    const foundTeam = VCT_TEAMS.find(t => t.name.toLowerCase() === teamName.toLowerCase() || t.tag.toLowerCase() === teamName.toLowerCase() || teamName.toLowerCase().includes(t.name.toLowerCase()));
+    const foundTeam = findTeam(teamName);
     if (foundTeam) {
       router.push(`/teams/${foundTeam.id}`);
     }
