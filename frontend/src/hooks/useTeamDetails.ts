@@ -28,6 +28,7 @@ interface VlrApiMatch {
 export function useTeamDetails(selectedTeamId: string | null) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["team", selectedTeamId],
+    retry: 1,
 
     queryFn: async () => {
       if (!selectedTeamId) throw new Error("Keine Team ID vorhanden");
