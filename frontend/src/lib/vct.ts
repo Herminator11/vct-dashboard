@@ -2,7 +2,7 @@ import type { Region } from "../types";
 
 // Nur Haupt-VCT-Events; Game Changers und Challengers-Ligen zählen nicht
 export const isVctEvent = (title: string): boolean =>
-  /^\s*(VCT|Valorant Champions Tour)\b/i.test(title) && !/game\s*changers/i.test(title);
+  /^VCT 20/.test(title) && !/game\s*changers/i.test(title);
 
 const REGION_PATTERNS: [RegExp, Region][] = [
   [/\bamericas?\b/i, "Americas"],

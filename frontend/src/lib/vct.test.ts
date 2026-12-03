@@ -6,6 +6,8 @@ describe("isVctEvent", () => {
     expect(isVctEvent("VCT 2027: EMEA Kickoff - Europe Open Qualifier")).toBe(true);
     expect(isVctEvent("VCT 2027: Game Changers EMEA")).toBe(false);
     expect(isVctEvent("Challengers League 2027")).toBe(false);
+    expect(isVctEvent("Valorant Champions Tour 2027: X")).toBe(false);
+    expect(isVctEvent("VCT Ascension 2027")).toBe(false);
   });
 });
 
@@ -17,6 +19,8 @@ describe("regionFromEventTitle", () => {
     expect(regionFromEventTitle("VCT 2027: Masters Santiago")).toBe("International");
     expect(regionFromEventTitle("VCT 2027: Champions")).toBe("International");
     expect(regionFromEventTitle("VCT 2027: Something")).toBeNull();
+    // regionales Wort gewinnt vor Champions/Masters
+    expect(regionFromEventTitle("VCT 2027: Champions - EMEA Last Chance Qualifier")).toBe("EMEA");
   });
 });
 
