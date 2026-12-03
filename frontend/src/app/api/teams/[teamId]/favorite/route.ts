@@ -50,7 +50,8 @@ export async function POST(
 
     // Entfernen geht immer, auch wenn das Team inzwischen aus dem Verzeichnis verschwunden ist
     if (existing) {
-      await prisma.favoriteTeam.delete({ where: { id: existing.id } });
+      // deleteMany wirft nicht, wenn eine parallele Anfrage die Zeile schon gelöscht hat
+      await prisma.favoriteTeam.deleteMany({ where: { id: existing.id } });
       return NextResponse.json({ isFavorite: false, message: "Entfernt" });
     }
 
@@ -60,7 +61,12 @@ export async function POST(
     if (!teamName) {
       return NextResponse.json({ error: "Unbekanntes Team" }, { status: 400 });
     }
-    await prisma.favoriteTeam.create({ data: { userId, teamId, teamName } });
+    try {
+      await prisma.favoriteTeam.create({ data: { userId, teamId, teamName } });
+    } catch (error) {
+      // Parallele Anfrage war schneller: der Favorit existiert, das Ziel ist erreicht
+      if ((error as { code?: string }).code !== "P2002") throw error;
+    }
     return NextResponse.json({ isFavorite: true, message: "Hinzugefügt" });
   } catch (error) {
     console.error("Fehler:", error);

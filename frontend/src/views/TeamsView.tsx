@@ -24,7 +24,7 @@ export function TeamsView() {
     partner: partnerOnly,
   });
 
-  const { ids, toggle } = useFavorites();
+  const { ids, pendingIds, toggle } = useFavorites();
 
   return (
     <>
@@ -67,6 +67,7 @@ export function TeamsView() {
                   size="icon"
                   className="absolute right-2 top-1/2 -translate-y-1/2"
                   aria-pressed={isFavorite}
+                  disabled={pendingIds.has(team.id)}
                   aria-label={`${team.name} als Favorit ${isFavorite ? "entfernen" : "speichern"}`}
                   onClick={() => toggle(team.id)}
                 >

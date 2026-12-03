@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthDialog } from "../components/AuthDialogContext";
@@ -55,6 +55,10 @@ export function useFavorites() {
     },
   });
 
+  // Laufende Anfragen pro Team: ein zweiter Klick darf keine zweite Anfrage auslösen
+  const inFlight = useRef(new Set<string>());
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+
   const teams = isLoggedIn ? (query.data ?? EMPTY) : EMPTY;
   const ids = useMemo(() => new Set(teams.map((team) => team.id)), [teams]);
 
@@ -65,6 +69,9 @@ export function useFavorites() {
         openLogin();
         return;
       }
+      if (inFlight.current.has(id)) return;
+      inFlight.current.add(id);
+      setPendingIds(new Set(inFlight.current));
       try {
         const res = await fetch(`/api/teams/${id}/favorite`, {
           method: "POST",
@@ -80,6 +87,9 @@ export function useFavorites() {
       } catch (error) {
         console.error("Fehler beim Favorit setzen:", error);
         toast.error("Favorit konnte nicht gespeichert werden.");
+      } finally {
+        inFlight.current.delete(id);
+        setPendingIds(new Set(inFlight.current));
       }
     },
     [openLogin, queryClient],
@@ -87,6 +97,7 @@ export function useFavorites() {
 
   return {
     ids,
+    pendingIds,
     teams,
     isLoggedIn,
     // false bis der Anmeldestatus nach dem Mount gelesen wurde
