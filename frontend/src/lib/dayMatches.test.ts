@@ -136,9 +136,27 @@ describe("inRange", () => {
     expect(inRange(match({ startsAt: "2026-12-03T23:00:00.000Z" }), from, to)).toBe(false);
   });
 
-  it("includes matches without a start time only when live", () => {
-    expect(inRange(match({ startsAt: null, status: "upcoming" }), from, to)).toBe(false);
-    expect(inRange(match({ startsAt: null, status: "live" }), from, to)).toBe(true);
+  const now = new Date("2026-12-03T12:00:00Z");
+  const yesterday = [new Date("2026-12-01T23:00:00Z"), new Date("2026-12-02T23:00:00Z")] as const;
+  const tomorrow = [new Date("2026-12-03T23:00:00Z"), new Date("2026-12-04T23:00:00Z")] as const;
+
+  it("excludes upcoming matches without a start time", () => {
+    expect(inRange(match({ startsAt: null, status: "upcoming" }), from, to, now)).toBe(false);
+  });
+
+  it("shows a live match without a start time only today", () => {
+    const live = match({ startsAt: null, status: "live" });
+    expect(inRange(live, from, to, now)).toBe(true);
+    expect(inRange(live, ...yesterday, now)).toBe(false);
+    expect(inRange(live, ...tomorrow, now)).toBe(false);
+  });
+
+  it("shows a live match that started late the previous local day today, and yesterday by its start", () => {
+    // 23:30 Berlin am 2.12.
+    const live = match({ startsAt: "2026-12-02T22:30:00.000Z", status: "live" });
+    expect(inRange(live, from, to, new Date("2026-12-02T23:30:00Z"))).toBe(true);
+    expect(inRange(live, ...yesterday, new Date("2026-12-02T23:30:00Z"))).toBe(true);
+    expect(inRange(live, ...tomorrow, new Date("2026-12-02T23:30:00Z"))).toBe(false);
   });
 });
 

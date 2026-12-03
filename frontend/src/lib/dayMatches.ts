@@ -58,9 +58,14 @@ export function toDayMatch(raw: unknown, source: "upcoming" | "results", index: 
   };
 }
 
-/** Start in [from, to); ohne Startzeit nur, wenn das Match gerade läuft */
-export function inRange(m: DayMatch, from: Date, to: Date): boolean {
-  if (!m.startsAt) return m.status === "live";
+/**
+ * Start in [from, to). Laufende Matches gehören immer zum Bereich, der "jetzt" enthält (Heute),
+ * auch wenn sie am Vortag begonnen haben oder keine Startzeit haben; sonst zählt nur startsAt.
+ */
+export function inRange(m: DayMatch, from: Date, to: Date, now: Date = new Date()): boolean {
+  const containsNow = now.getTime() >= from.getTime() && now.getTime() < to.getTime();
+  if (m.status === "live" && containsNow) return true;
+  if (!m.startsAt) return false;
   const start = Date.parse(m.startsAt);
   return start >= from.getTime() && start < to.getTime();
 }
