@@ -1,5 +1,5 @@
 import type { DirectoryTeam, Region } from "../types";
-import { VCT_TEAMS } from "../constants/teams";
+import { VCT_TEAMS, type VctTeam } from "../constants/teams";
 import { normalizeTeamName } from "../utils/findTeam";
 import { prisma } from "./prisma";
 import { PYTHON_API_URL, isValidId } from "./upstream";
@@ -22,21 +22,43 @@ export function mergeEventTeams(
   for (const team of teams) {
     if (!isValidId(team.id) || !team.name) continue;
     const previous = merged.get(team.id);
+    const logo = normalizeLogo(team.logo) ?? previous?.logo ?? null;
     const partner = PARTNERS.get(team.id);
-    let region: Region;
-    if (partner) region = partner.region as Region;
+    // Partner: Name und Region stammen immer aus VCT_TEAMS, vlr liefert nur das Logo
+    if (partner) {
+      merged.set(team.id, { ...partnerRow(partner), logo });
+      continue;
+    }
     // International sagt nichts über die Heimatregion; eine regionale Zuordnung gewinnt
-    else if (previous && previous.region !== "International") region = previous.region;
-    else region = eventRegion;
-    merged.set(team.id, {
-      id: team.id,
-      name: team.name,
-      logo: normalizeLogo(team.logo) ?? previous?.logo ?? null,
-      region,
-      isPartner: Boolean(partner),
-    });
+    const region =
+      previous && previous.region !== "International" ? previous.region : eventRegion;
+    merged.set(team.id, { id: team.id, name: team.name, logo, region, isPartner: false });
   }
   return merged;
+}
+
+function partnerRow(team: VctTeam): DirectoryTeam {
+  return { id: team.id, name: team.name, logo: null, region: team.region as Region, isPartner: true };
+}
+
+// Legt fehlende Partnerzeilen an, ohne vorhandene Zeilen anzufassen (nur INSERT)
+export async function seedPartners(): Promise<void> {
+  const existing = new Set(
+    (await prisma.team.findMany({ where: { id: { in: [...PARTNERS.keys()] } }, select: { id: true } })).map(
+      (row) => row.id,
+    ),
+  );
+  const missing = VCT_TEAMS.filter((team) => !existing.has(team.id)).map((team) => ({
+    ...partnerRow(team),
+    normalizedName: normalizeTeamName(team.name),
+  }));
+  if (missing.length === 0) return;
+  try {
+    await prisma.team.createMany({ data: missing });
+  } catch (error) {
+    // Paralleler Seed oder Refresh war schneller: die Zeilen existieren bereits
+    if ((error as { code?: string }).code !== "P2002") throw error;
+  }
 }
 
 interface UpstreamEvent { id?: string; title?: string }
@@ -51,15 +73,6 @@ async function fetchSegments<T>(path: string): Promise<T[]> {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function partnerSeed(): Map<string, DirectoryTeam> {
-  return new Map(
-    VCT_TEAMS.map((team) => [
-      team.id,
-      { id: team.id, name: team.name, logo: null, region: team.region as Region, isPartner: true },
-    ]),
-  );
-}
 
 async function upsertTeams(teams: Iterable<DirectoryTeam>): Promise<void> {
   const ops = [...teams].map((team) =>
@@ -80,11 +93,9 @@ async function upsertTeams(teams: Iterable<DirectoryTeam>): Promise<void> {
 }
 
 // Lädt alle VCT-Events (upcoming + completed Seite 1) und spiegelt ihre Teams in SQLite.
-// Bei einem Fehler wird abgebrochen; vorhandene Zeilen bleiben unangetastet.
+// Bei einem Fehler wird abgebrochen, bevor irgendetwas geschrieben wird; geschrieben wird nur
+// am Ende in einer einzigen Transaktion.
 export async function refreshTeamDirectory(): Promise<void> {
-  // Partnerteams immer anlegen, damit sie auch ohne Event existieren
-  await upsertTeams(partnerSeed().values());
-
   const [upcoming, completed] = await Promise.all([
     fetchSegments<UpstreamEvent>("/v2/events?q=upcoming"),
     fetchSegments<UpstreamEvent>("/v2/events?q=completed&page=1"),
@@ -100,8 +111,12 @@ export async function refreshTeamDirectory(): Promise<void> {
     events.push({ id: event.id, region });
   }
 
-  // Bestehende Logos/Regionen als Ausgangspunkt, damit die Merge-Regeln über Läufe hinweg gelten
+  // Bestehende Logos/Regionen als Ausgangspunkt, damit die Merge-Regeln über Läufe hinweg gelten.
+  // Partnerteams kommen immer dazu (auch ohne Event), Name/Region aus VCT_TEAMS, Logo aus der DB.
   let directory = new Map((await getDirectory()).map((team) => [team.id, team]));
+  for (const team of VCT_TEAMS) {
+    directory.set(team.id, { ...partnerRow(team), logo: directory.get(team.id)?.logo ?? null });
+  }
   for (const [index, event] of events.entries()) {
     if (index > 0) await sleep(EVENT_PAUSE_MS);
     const teams = await fetchSegments<EventTeam>(`/v2/events/teams?event_id=${event.id}`);
@@ -122,7 +137,7 @@ export function ensureFreshDirectory(): void {
   // Nach einem Fehler (z. B. Scraper down) nicht bei jedem Request erneut versuchen
   if (state.teamDirectoryFailedAt && Date.now() - state.teamDirectoryFailedAt < FAILURE_COOLDOWN_MS) return;
   state.teamDirectoryRefresh = (async () => {
-    // Nur Nicht-Partner zählen: der Partner-Seed berührt updatedAt auch bei einem abgebrochenen Lauf
+    // Nur Nicht-Partner zählen: der Partner-Seed der Route setzt updatedAt, ohne dass ein Lauf stattfand
     const latest = await prisma.team.aggregate({ _max: { updatedAt: true }, where: { isPartner: false } });
     const updatedAt = latest._max.updatedAt;
     if (updatedAt && Date.now() - updatedAt.getTime() < MAX_AGE_MS) return;

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ensureFreshDirectory, toDirectoryTeam } from "@/lib/teamDirectory";
+import { ensureFreshDirectory, seedPartners, toDirectoryTeam } from "@/lib/teamDirectory";
 import { normalizeTeamName } from "@/utils/findTeam";
 import type { Region } from "@/types";
 
@@ -9,8 +9,6 @@ const PAGE_SIZE = 50;
 const REGIONS: Region[] = ["Americas", "EMEA", "Pacific", "China", "International"];
 
 export async function GET(request: NextRequest) {
-  ensureFreshDirectory();
-
   const params = request.nextUrl.searchParams;
   const where: Prisma.TeamWhereInput = {};
 
@@ -31,6 +29,11 @@ export async function GET(request: NextRequest) {
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.min(pageParam, 1000) : 1;
 
   try {
+    // Leere Tabelle: Partnerteams sofort anlegen (48 INSERTs), damit schon die erste Antwort sie enthält
+    if ((await prisma.team.count()) === 0) await seedPartners();
+    // Der volle Refresh läuft im Hintergrund und wird nie abgewartet
+    ensureFreshDirectory();
+
     const [rows, total, openTeams] = await Promise.all([
       prisma.team.findMany({
         where,
