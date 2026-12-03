@@ -23,8 +23,11 @@ from utils.html_parsers import (
     extract_text_content,
     normalize_image_url,
     parse_eta_to_timedelta,
+    clean_date_label,
     combine_date_and_time,
+    get_display_offset,
     parse_match_timestamp,
+    update_display_offset,
 )
 from utils.pagination import PaginationConfig, scrape_multiple_pages
 
@@ -325,25 +328,40 @@ def _parse_single_match(item, date_str, page):
     }
 
 
-def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
-    """Parse callback for scrape_multiple_pages — upcoming extended matches."""
-    page_results = []
-    date_labels = html.css(".wf-label.mod-large")
+def _label_cards(html: HTMLParser) -> list[tuple[str, object]]:
+    """Pair each date label with the .wf-card that follows it."""
+    pairs = []
+    for label in html.css(".wf-label.mod-large"):
+        date_str = clean_date_label(label.text())
+        sibling = label.next
+        while sibling is not None:
+            if hasattr(sibling, 'tag') and sibling.tag and sibling.attributes:
+                if "wf-card" in sibling.attributes.get("class", ""):
+                    pairs.append((date_str, sibling))
+                    break
+            sibling = sibling.next
+    return pairs
 
-    if date_labels:
-        for label in date_labels:
-            date_str = label.text().strip()
-            sibling = label.next
-            card = None
-            while sibling is not None:
-                if hasattr(sibling, 'tag') and sibling.tag and sibling.attributes:
-                    classes = sibling.attributes.get("class", "")
-                    if "wf-card" in classes:
-                        card = sibling
-                        break
-                sibling = sibling.next
-            if card is None:
-                continue
+
+def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
+    """Parse callback for scrape_multiple_pages — upcoming extended matches.
+
+    Also calibrates the display-zone offset (see utils.html_parsers) before parsing.
+    """
+    page_results = []
+    pairs = _label_cards(html)
+
+    entries = []
+    for date_str, card in pairs:
+        for item in card.css("a.wf-module-item"):
+            time_elem = item.css_first(".match-item-time")
+            eta_elem = item.css_first(".ml-eta")
+            if time_elem and eta_elem:
+                entries.append((date_str, time_elem.text(), eta_elem.text()))
+    update_display_offset(entries)
+
+    if pairs:
+        for date_str, card in pairs:
             for item in card.css("a.wf-module-item"):
                 try:
                     match_data = _parse_single_match(item, date_str, page)
@@ -351,7 +369,7 @@ def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
                         page_results.append(match_data)
                 except Exception as e:
                     logger.warning("Failed to parse match on page %d: %s", page, e)
-    else:
+    elif not html.css(".wf-label.mod-large"):
         for item in html.css("a.wf-module-item"):
             try:
                 match_data = _parse_single_match(item, "", page)
@@ -366,9 +384,15 @@ def _parse_upcoming_page(html: HTMLParser, page: int) -> list[dict]:
 def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
     """Parse callback for scrape_multiple_pages — match results."""
     page_results = []
-    items = html.css("a.wf-module-item")
+    # Walk labels and items in document order so each item gets the last date label.
+    nodes = html.css(".wf-label.mod-large, a.wf-module-item")
+    date_str = ""
 
-    for item in items:
+    for item in nodes:
+        if "wf-label" in item.attributes.get("class", ""):
+            # first line only: the label also holds a "Today"/"Yesterday" tag
+            date_str = clean_date_label(item.text())
+            continue
         try:
             url_path = item.attributes["href"]
             eta = item.css_first("div.ml-eta").text() + " ago"
@@ -413,6 +437,16 @@ def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
             flag1 = flag_list[0] if len(flag_list) > 0 else ""
             flag2 = flag_list[1] if len(flag_list) > 1 else ""
 
+            # Not parse_match_timestamp: a completed match's .ml-eta ("3h 32m") is a
+            # past duration and would be read as a future countdown.
+            time_elem = item.css_first(".match-item-time")
+            unix_timestamp = combine_date_and_time(
+                date_str, time_elem.text().strip() if time_elem else ""
+            )
+
+            series_elem = item.css_first(".match-item-event-series")
+            match_series = " ".join(series_elem.text().split()) if series_elem else ""
+
             page_results.append(
                 {
                     "team1": team1,
@@ -424,6 +458,9 @@ def _parse_results_page(html: HTMLParser, page: int) -> list[dict]:
                     "time_completed": eta,
                     "round_info": rounds,
                     "tournament_name": tourney,
+                    "match_event": tourney,
+                    "match_series": match_series,
+                    "unix_timestamp": unix_timestamp,
                     "match_page": url_path,
                     "tournament_icon": tourney_icon_url,
                     "page_number": page,
@@ -458,6 +495,15 @@ async def vlr_upcoming_matches_extended(
     return await cache_manager.get_or_create_async(CACHE_TTL_UPCOMING, build, *cache_key)
 
 
+async def _calibrate_from_upcoming_page(timeout) -> None:
+    """Fetch /matches once so _parse_upcoming_page measures the display offset."""
+    try:
+        resp = await fetch_with_retries(VLR_MATCHES_URL, client=get_http_client(), timeout=timeout)
+        _parse_upcoming_page(HTMLParser(resp.text), 1)
+    except Exception as e:
+        logger.warning("Could not calibrate display offset: %s", e)
+
+
 @handle_scraper_errors
 async def vlr_match_results(
     num_pages=1, from_page=None, to_page=None,
@@ -471,6 +517,8 @@ async def vlr_match_results(
     cache_key = ("results", num_pages, from_page, to_page)
 
     async def build():
+        if get_display_offset() is None:
+            await _calibrate_from_upcoming_page(timeout)
         return await scrape_multiple_pages(
             base_url=f"{VLR_MATCHES_URL}/results",
             parse_func=_parse_results_page,

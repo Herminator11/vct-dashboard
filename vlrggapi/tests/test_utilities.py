@@ -391,3 +391,16 @@ async def test_fetch_with_retries_retries_request_errors(monkeypatch):
         ("https://example.test/resource", None),
         ("https://example.test/resource", None),
     ]
+
+
+def test_combine_date_and_time_offset_cached_and_fallback(monkeypatch):
+    from datetime import timedelta
+    from utils.html_parsers import combine_date_and_time, set_display_offset
+
+    label = "Thu, December 3, 2026 \n Today"
+    assert combine_date_and_time(label, "10:30 AM") == ""  # nothing to go by
+    monkeypatch.setattr("utils.html_parsers.VLR_DISPLAY_TIMEZONE", "America/New_York")
+    assert combine_date_and_time(label, "10:30 AM") == "2026-12-03 15:30:00"
+    set_display_offset(timedelta(hours=5, minutes=30))  # cached offset wins over the env zone
+    assert combine_date_and_time(label, "10:30 AM") == "2026-12-03 05:00:00"
+    assert combine_date_and_time(label, "10:30 AM", offset=timedelta(hours=9)) == "2026-12-03 01:30:00"
