@@ -1,5 +1,6 @@
 import logging
 
+from fastapi import HTTPException
 from selectolax.parser import HTMLParser
 
 from utils.http_client import fetch_with_retries, get_http_client
@@ -30,8 +31,11 @@ def _parse_event_cards(container) -> list:
         region = extract_region_from_flag(event_item.css_first(".event-item-desc-item.mod-location .flag"))
         img_elem = event_item.css_first(".event-item-thumb img")
         thumb = normalize_image_url(img_elem.attributes.get("src", "") if img_elem else "")
-        full_url = build_full_url(event_item.attributes.get("href", ""))
+        href = event_item.attributes.get("href", "")
+        event_id, _ = parse_href_id_slug(href)
+        full_url = build_full_url(href)
         events.append({
+            "id": event_id,
             "title": title,
             "status": event_status,
             "prize": prize,
@@ -175,4 +179,52 @@ async def vlr_event_matches(event_id: str):
 
     return await cache_manager.get_or_create_async(
         CACHE_TTL_EVENT_MATCHES, build, *cache_key
+    )
+
+
+@handle_scraper_errors
+async def vlr_event_teams(event_id: str):
+    """Get the participating teams of a specific event from VLR.GG.
+
+    Args:
+        event_id: The numeric event ID from vlr.gg
+
+    Returns:
+        dict: Response with status code and team list (id, name, logo)
+    """
+    cache_key = ("event_teams", event_id)
+
+    async def build():
+        url = f"{VLR_BASE_URL}/event/{event_id}"
+        client = get_http_client()
+        resp = await fetch_with_retries(url, client=client)
+        html = HTMLParser(resp.text)
+        status = resp.status_code
+
+        if status >= 400:
+            logger.warning("Non-200 response %d for event teams %s", status, event_id)
+            raise HTTPException(
+                status_code=status,
+                detail=f"VLR.GG returned status {status} for event teams {event_id}",
+            )
+
+        teams = []
+        for card in html.css(".event-teams-container .wf-card.event-team"):
+            link = card.css_first("a.event-team-name")
+            if not link:
+                continue
+            team_id, _ = parse_href_id_slug(link.attributes.get("href", ""))
+            logo_el = card.css_first("img.event-team-players-mask-team")
+            logo_src = logo_el.attributes.get("src", "") if logo_el else ""
+            logo = None if not logo_src or "/img/vlr/tmp/" in logo_src else normalize_image_url(logo_src)
+            teams.append({
+                "id": team_id,
+                "name": link.text(strip=True),
+                "logo": logo,
+            })
+
+        return {"data": {"status": status, "segments": teams}}
+
+    return await cache_manager.get_or_create_async(
+        CACHE_TTL_EVENTS, build, *cache_key
     )
