@@ -89,8 +89,8 @@ export interface MatchProps {
   team2: string;
   team1Id?: string;
   team2Id?: string;
-  logo1: string;
-  logo2: string;
+  logo1: string | null;
+  logo2: string | null;
   score1?: string;
   score2?: string;
   time: string;

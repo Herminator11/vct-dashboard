@@ -30,7 +30,7 @@ export function EventsView() {
     <>
       <BackLink href="/events">Alle Events</BackLink>
       <div className="mb-6 flex items-center gap-4">
-        <TeamLogo src={event.logo} size="lg" />
+        <TeamLogo src={event.logo} name={event.name} size="lg" />
         <h1 className="text-2xl font-semibold">{event.name}</h1>
       </div>
       {isLoadingMatches ? (

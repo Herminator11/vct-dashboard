@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTeamLogoPath } from "../utils/teamLogo";
+import { resolveLogo } from "../utils/teamLogo";
 import type { VctTeam } from "../constants/teams";
 import { TeamLogo } from "./TeamLogo";
 
@@ -9,7 +9,7 @@ export function TeamGrid({ teams }: { teams: VctTeam[] }) {
       {teams.map((team) => (
         <li key={team.id}>
           <Link href={`/teams/${team.id}`} className="flex items-center gap-3 rounded-lg border bg-card p-3 hover:border-primary">
-            <TeamLogo src={getTeamLogoPath(team.name)} size="md" />
+            <TeamLogo src={resolveLogo(null, team.name)} name={team.name} size="md" />
             <span className="min-w-0">
               <span className="block truncate font-semibold">{team.name}</span>
               <span className="block text-xs text-muted-foreground">{team.region}</span>

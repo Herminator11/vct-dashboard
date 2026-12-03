@@ -125,7 +125,7 @@ export function PlayerDetailView() {
             <ul className="divide-y rounded-lg border bg-card">
               {teams.map((team, i) => (
                 <li key={i} className="flex items-center gap-3 p-3">
-                  <TeamLogo src={team.logo && !team.logo.includes("vlr.png") && !team.logo.includes("sil.png") ? team.logo : undefined} />
+                  <TeamLogo src={team.logo && !team.logo.includes("vlr.png") && !team.logo.includes("sil.png") ? team.logo : undefined} name={team.name || "Unbekannt"} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{team.name || "Unbekannt"}</span>
                     <span className="block text-xs text-muted-foreground">

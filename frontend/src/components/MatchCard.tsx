@@ -5,11 +5,11 @@ import type { MatchProps } from "../types";
 
 export type { MatchProps };
 
-function TeamName({ name, logo, side }: { name: string; logo: string; side: "left" | "right" }) {
+function TeamName({ name, logo, side }: { name: string; logo: string | null; side: "left" | "right" }) {
   const team = findTeam(name);
   const content = (
     <>
-      <TeamLogo src={logo} />
+      <TeamLogo src={logo} name={name} />
       <span className="min-w-0 wrap-break-word">{name}</span>
     </>
   );

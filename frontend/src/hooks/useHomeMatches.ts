@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../types";
-import { getTeamLogoPath } from "../utils/teamLogo";
+import { resolveLogo } from "../utils/teamLogo";
 import { VCT_TEAMS } from "../constants/teams";
 import { fetchJson } from "../utils/fetchJson";
 import { formatApiRelative, formatUtcTimestamp } from "../utils/format";
@@ -26,8 +26,8 @@ const processMatches = (rawMatches: any[], status: "upcoming" | "completed") => 
       team2: t2Name,
       team1Id: t1Id,
       team2Id: t2Id,
-      logo1: getTeamLogoPath(t1Name),
-      logo2: getTeamLogoPath(t2Name),
+      logo1: resolveLogo(null, t1Name),
+      logo2: resolveLogo(null, t2Name),
       score1: m.score1 !== undefined ? m.score1 : undefined,
       score2: m.score2 !== undefined ? m.score2 : undefined,
       time: isLive ? "" : homeTime(m, status),

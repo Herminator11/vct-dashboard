@@ -7,7 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { VCT_TEAMS } from "../constants/teams";
 import { TRACKED_EVENTS } from "../constants/events";
-import { getTeamLogoPath } from "../utils/teamLogo";
+import { resolveLogo } from "../utils/teamLogo";
 import { TeamLogo } from "./TeamLogo";
 
 const matches = (value: string, search: string, keywords?: string[]) =>
@@ -51,7 +51,7 @@ export function SearchBar() {
             <CommandGroup heading="Events">
               {TRACKED_EVENTS.map((event) => (
                 <CommandItem key={event.id} value={event.name} keywords={[event.region]} onSelect={() => go(`/events/${event.id}`)}>
-                  <TeamLogo src={event.logo} />
+                  <TeamLogo src={event.logo} name={event.name} />
                   {event.name}
                 </CommandItem>
               ))}
@@ -59,7 +59,7 @@ export function SearchBar() {
             <CommandGroup heading="Teams">
               {VCT_TEAMS.map((team) => (
                 <CommandItem key={team.id} value={team.name} keywords={[team.tag, team.region]} onSelect={() => go(`/teams/${team.id}`)}>
-                  <TeamLogo src={getTeamLogoPath(team.name)} />
+                  <TeamLogo src={resolveLogo(null, team.name)} name={team.name} />
                   {team.name}
                   <span className="text-xs text-muted-foreground">{team.region}</span>
                 </CommandItem>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../components/MatchCard";
-import { getTeamLogoPath } from "../utils/teamLogo";
+import { resolveLogo } from "../utils/teamLogo";
 import { fetchJson } from "../utils/fetchJson";
 import { formatApiRelative, formatDay } from "../utils/format";
 
@@ -21,8 +21,8 @@ export function useMatches(selectedEventId: string | null) {
           id: m.match_id || String(i),
           team1: t1Name,
           team2: t2Name,
-          logo1: getTeamLogoPath(t1Name),
-          logo2: getTeamLogoPath(t2Name),
+          logo1: resolveLogo(null, t1Name),
+          logo2: resolveLogo(null, t2Name),
           score1: m.team1?.score !== undefined ? String(m.team1.score) : "-",
           score2: m.team2?.score !== undefined ? String(m.team2.score) : "-",
           // Beendete Matches haben keine Uhrzeit in der API

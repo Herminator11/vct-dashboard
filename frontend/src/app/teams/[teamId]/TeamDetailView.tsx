@@ -92,7 +92,7 @@ export default function TeamDetailView() {
     <>
       <BackLink href="/teams">Alle Teams</BackLink>
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <TeamLogo src={teamInfo?.logo} size="lg" />
+        <TeamLogo src={teamInfo?.logo} name={teamInfo?.name ?? ""} size="lg" />
         <h1 className="min-w-0 text-2xl font-semibold">{teamInfo?.name}</h1>
         <Button variant="outline" aria-pressed={isFavorite} disabled={toggleFavorite.isPending} onClick={() => toggleFavorite.mutate()}>
           <StarIcon className={isFavorite ? "fill-current text-link" : undefined} />
