@@ -4,6 +4,7 @@ import { MatchList } from "../components/MatchCard";
 import { MatchListSkeleton } from "../components/MatchCardSkeleton";
 import { EmptyState, ErrorState } from "../components/States";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { useFavorites } from "../hooks/useFavorites";
 import { toMatchProps, useDayMatches, type Day } from "../hooks/useDayMatches";
 
 const DAYS: { value: Day; label: string }[] = [
@@ -15,8 +16,9 @@ const DAYS: { value: Day; label: string }[] = [
 const countLabel = (count: number) => `${count} ${count === 1 ? "Match" : "Matches"}`;
 
 function DayMatches({ day }: { day: Day }) {
-  // Favoriten-IDs kommen mit Task 8; bis dahin bleibt "Deine Teams" leer
-  const { groups, favorites, isLoading, isError, refetch, directoryReady } = useDayMatches(day);
+  // "Deine Teams" gibt es nur für angemeldete Nutzer
+  const { ids, isLoggedIn } = useFavorites();
+  const { groups, favorites, isLoading, isError, refetch, directoryReady } = useDayMatches(day, isLoggedIn ? ids : undefined);
 
   if (isError) return <ErrorState message="Die Matches konnten nicht geladen werden." onRetry={() => refetch()} />;
   if (isLoading) return <MatchListSkeleton rows={5} />;

@@ -25,6 +25,7 @@ model User {
 model FavoriteTeam {
   id        String   @id @default(cuid())
   teamId    String
+  teamName  String   @default("")
   createdAt DateTime @default(now())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

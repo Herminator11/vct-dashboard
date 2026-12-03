@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import { StarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TeamGrid } from "../components/TeamGrid";
 import { BlockSkeleton, EmptyState, ErrorState } from "../components/States";
 import { useDebounced } from "../hooks/useSearch";
+import { useFavorites } from "../hooks/useFavorites";
 import { useTeams } from "../hooks/useTeams";
 import type { Region } from "../types";
 
@@ -21,6 +23,8 @@ export function TeamsView() {
     region: region === "Alle" ? undefined : (region as Region),
     partner: partnerOnly,
   });
+
+  const { ids, toggle } = useFavorites();
 
   return (
     <>
@@ -53,7 +57,24 @@ export function TeamsView() {
       ) : (
         <>
           <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">{teams.length} von {total} Teams</p>
-          <TeamGrid teams={teams} />
+          <TeamGrid
+            teams={teams}
+            renderAction={(team) => {
+              const isFavorite = ids.has(team.id);
+              return (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-2 top-1/2 -translate-y-1/2"
+                  aria-pressed={isFavorite}
+                  aria-label={`${team.name} als Favorit ${isFavorite ? "entfernen" : "speichern"}`}
+                  onClick={() => toggle(team.id)}
+                >
+                  <StarIcon className={isFavorite ? "fill-current text-link" : undefined} />
+                </Button>
+              );
+            }}
+          />
           {hasNextPage && (
             <div className="mt-4 flex justify-center">
               <Button variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>

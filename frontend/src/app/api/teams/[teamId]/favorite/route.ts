@@ -1,22 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { jwtVerify } from "jose";
-import { getJwtSecret } from "@/lib/auth";
+import { getUserId } from "@/lib/session";
+import { invalidId, isValidId } from "@/lib/upstream";
 import { VCT_TEAMS } from "@/constants/teams";
-
-// JWT aus Header lesen und verifizieren
-async function getUserId(request: Request): Promise<string | null> {
-  const auth = request.headers.get("Authorization");
-  if (!auth?.startsWith("Bearer ")) return null;
-  const secret = getJwtSecret();
-  try {
-    const token = auth.slice(7);
-    const { payload } = await jwtVerify(token, secret);
-    return payload.userId as string;
-  } catch {
-    return null;
-  }
-}
 
 // GET: Ist dieses Team favorisiert?
 export async function GET(
@@ -24,6 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ teamId: string }> }
 ) {
   const { teamId } = await params;
+  if (!isValidId(teamId)) return invalidId();
   const userId = await getUserId(request);
 
   if (!userId) {
@@ -46,6 +33,7 @@ export async function POST(
   { params }: { params: Promise<{ teamId: string }> }
 ) {
   const { teamId } = await params;
+  if (!isValidId(teamId)) return invalidId();
   const userId = await getUserId(request);
 
   if (!userId) {
@@ -55,22 +43,25 @@ export async function POST(
     );
   }
 
-  if (!VCT_TEAMS.some((team) => team.id === teamId)) {
-    return NextResponse.json({ error: "Unbekanntes Team" }, { status: 400 });
-  }
-
   try {
     const existing = await prisma.favoriteTeam.findUnique({
       where: { userId_teamId: { userId, teamId } },
     });
 
+    // Entfernen geht immer, auch wenn das Team inzwischen aus dem Verzeichnis verschwunden ist
     if (existing) {
       await prisma.favoriteTeam.delete({ where: { id: existing.id } });
       return NextResponse.json({ isFavorite: false, message: "Entfernt" });
-    } else {
-      await prisma.favoriteTeam.create({ data: { userId, teamId } });
-      return NextResponse.json({ isFavorite: true, message: "Hinzugefügt" });
     }
+
+    // Neu anlegen: Team muss im Verzeichnis oder unter den Partnern existieren; Name wird mitgespeichert
+    const known = await prisma.team.findUnique({ where: { id: teamId }, select: { name: true } });
+    const teamName = known?.name ?? VCT_TEAMS.find((team) => team.id === teamId)?.name;
+    if (!teamName) {
+      return NextResponse.json({ error: "Unbekanntes Team" }, { status: 400 });
+    }
+    await prisma.favoriteTeam.create({ data: { userId, teamId, teamName } });
+    return NextResponse.json({ isFavorite: true, message: "Hinzugefügt" });
   } catch (error) {
     console.error("Fehler:", error);
     return NextResponse.json({ error: "Serverfehler" }, { status: 500 });
