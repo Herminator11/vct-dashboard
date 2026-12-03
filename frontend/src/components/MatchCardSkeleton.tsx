@@ -15,8 +15,3 @@ export function MatchListSkeleton({ rows = 3 }: { rows?: number }) {
     </div>
   );
 }
-
-// Nur noch für die ungenutzte views/HomeView.tsx
-export function MatchCardSkeleton() {
-  return <MatchListSkeleton rows={1} />;
-}

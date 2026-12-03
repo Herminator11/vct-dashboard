@@ -97,6 +97,8 @@ export interface MatchProps {
   eta: string;
   status: "upcoming" | "live" | "completed" | "unknown";
   date: string;
+  event?: string;
+  series?: string;
 }
 
 export function isPlayer(member: RosterMember): boolean {

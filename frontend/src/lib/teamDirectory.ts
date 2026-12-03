@@ -154,6 +154,18 @@ export function ensureFreshDirectory(): void {
     });
 }
 
+// Für API-Routen: leere Tabelle sofort mit Partnern füllen (48 INSERTs), damit schon die erste
+// Antwort Teams verlinken kann; der volle Refresh läuft im Hintergrund und wird nie abgewartet
+export async function prepareDirectory(): Promise<void> {
+  if ((await prisma.team.count()) === 0) await seedPartners();
+  ensureFreshDirectory();
+}
+
+// Erst nach einem Refresh gibt es offene Teams; vorher kennt das Verzeichnis nur die Partner
+export async function isDirectoryReady(): Promise<boolean> {
+  return (await prisma.team.count({ where: { isPartner: false } })) > 0;
+}
+
 export async function getDirectory(): Promise<DirectoryTeam[]> {
   const rows = await prisma.team.findMany();
   return rows.map(toDirectoryTeam);

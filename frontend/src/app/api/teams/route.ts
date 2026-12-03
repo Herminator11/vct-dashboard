@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ensureFreshDirectory, seedPartners, toDirectoryTeam } from "@/lib/teamDirectory";
+import { isDirectoryReady, prepareDirectory, toDirectoryTeam } from "@/lib/teamDirectory";
 import { normalizeTeamName } from "@/utils/findTeam";
 import type { Region } from "@/types";
 
@@ -29,12 +29,9 @@ export async function GET(request: NextRequest) {
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.min(pageParam, 1000) : 1;
 
   try {
-    // Leere Tabelle: Partnerteams sofort anlegen (48 INSERTs), damit schon die erste Antwort sie enthält
-    if ((await prisma.team.count()) === 0) await seedPartners();
-    // Der volle Refresh läuft im Hintergrund und wird nie abgewartet
-    ensureFreshDirectory();
+    await prepareDirectory();
 
-    const [rows, total, openTeams] = await Promise.all([
+    const [rows, total, directoryReady] = await Promise.all([
       prisma.team.findMany({
         where,
         orderBy: [{ isPartner: "desc" }, { normalizedName: "asc" }],
@@ -42,13 +39,13 @@ export async function GET(request: NextRequest) {
         take: PAGE_SIZE,
       }),
       prisma.team.count({ where }),
-      prisma.team.count({ where: { isPartner: false } }),
+      isDirectoryReady(),
     ]);
     return NextResponse.json({
       teams: rows.map(toDirectoryTeam),
       total,
       page,
-      directoryReady: openTeams > 0,
+      directoryReady,
     });
   } catch {
     return NextResponse.json({ error: "Fehler beim Laden des Teamverzeichnisses" }, { status: 500 });

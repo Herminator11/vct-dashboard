@@ -1,32 +1,82 @@
 "use client";
+import { useState } from "react";
 import { MatchList } from "../components/MatchCard";
 import { MatchListSkeleton } from "../components/MatchCardSkeleton";
 import { EmptyState, ErrorState } from "../components/States";
-import { useHomeMatches } from "../hooks/useHomeMatches";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { toMatchProps, useDayMatches, type Day } from "../hooks/useDayMatches";
 
-export default function HomeView() {
-  const { upcomingMatches, completedMatches, isLoadingHome, isError, refetch } = useHomeMatches();
+const DAYS: { value: Day; label: string }[] = [
+  { value: "yesterday", label: "Gestern" },
+  { value: "today", label: "Heute" },
+  { value: "tomorrow", label: "Morgen" },
+];
 
-  const sections = [
-    { title: "Kommende Matches", matches: upcomingMatches, empty: "Aktuell sind keine VCT-Matches geplant." },
-    { title: "Letzte Ergebnisse", matches: completedMatches, empty: "Es gibt keine aktuellen VCT-Ergebnisse." },
-  ];
+const countLabel = (count: number) => `${count} ${count === 1 ? "Match" : "Matches"}`;
+
+function DayMatches({ day }: { day: Day }) {
+  // Favoriten-IDs kommen mit Task 8; bis dahin bleibt "Deine Teams" leer
+  const { groups, favorites, isLoading, isError, refetch, directoryReady } = useDayMatches(day);
+
+  if (isError) return <ErrorState message="Die Matches konnten nicht geladen werden." onRetry={() => refetch()} />;
+  if (isLoading) return <MatchListSkeleton rows={5} />;
+
+  return (
+    <div className="space-y-6">
+      {!directoryReady && (
+        <p role="status" className="rounded-lg border bg-card p-3 text-sm text-muted-foreground">
+          Teamliste wird geladen, Logos und Links folgen.
+        </p>
+      )}
+      {favorites.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-semibold">Deine Teams</h2>
+          <MatchList matches={favorites.map(toMatchProps)} />
+        </section>
+      )}
+      {groups.length === 0 ? (
+        <EmptyState>An diesem Tag spielt niemand.</EmptyState>
+      ) : (
+        groups.map(({ region, matches }) => {
+          const live = matches.filter((m) => m.status === "live").length;
+          return (
+            <details key={region} open className="group">
+              <summary className="mb-3 cursor-pointer rounded-md py-1 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <h2 className="inline">{region}</h2>
+                <span className="font-normal text-muted-foreground">
+                  {` · ${countLabel(matches.length)}`}
+                  {live > 0 && ` · ${live} live`}
+                </span>
+              </summary>
+              <MatchList matches={matches.map(toMatchProps)} />
+            </details>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const [day, setDay] = useState<Day>("today");
 
   return (
     <>
-      <h1 className="sr-only">VCT Dashboard: Matches</h1>
-      {isError ? (
-        <ErrorState message="Die Matches konnten nicht geladen werden." onRetry={() => refetch()} />
-      ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {sections.map((section) => (
-            <section key={section.title} className="min-w-0">
-              <h2 className="mb-3 text-lg font-semibold">{section.title}</h2>
-              {isLoadingHome ? <MatchListSkeleton /> : section.matches.length === 0 ? <EmptyState>{section.empty}</EmptyState> : <MatchList matches={section.matches} />}
-            </section>
+      <h1 className="sr-only">VCT Dashboard: Matches des Tages</h1>
+      <Tabs value={day} onValueChange={(value) => setDay(value as Day)}>
+        <TabsList aria-label="Tag auswählen" className="mb-4">
+          {DAYS.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value} className="px-4">
+              {label}
+            </TabsTrigger>
           ))}
-        </div>
-      )}
+        </TabsList>
+        {DAYS.map(({ value }) => (
+          <TabsContent key={value} value={value}>
+            <DayMatches day={value} />
+          </TabsContent>
+        ))}
+      </Tabs>
     </>
   );
 }

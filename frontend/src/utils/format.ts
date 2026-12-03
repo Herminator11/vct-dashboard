@@ -32,9 +32,10 @@ export function formatDay(text: string): string {
   return isNaN(date.getTime()) ? text : day.format(date);
 }
 
-/** "2026-12-03 07:00:00" (UTC) -> lokale Zeit */
+/** "2026-12-03 07:00:00" (UTC) oder ISO mit Zone ("2026-12-03T07:00:00.000Z") -> lokale Zeit */
 export function formatUtcTimestamp(text: string): string | null {
-  const date = new Date(text.replace(" ", "T") + "Z");
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+  const date = new Date(hasZone ? text : text.replace(" ", "T") + "Z");
   return isNaN(date.getTime()) ? null : clock.format(date);
 }
 
