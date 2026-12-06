@@ -21,3 +21,6 @@ dist/
 
 # Datenbank
 *.db
+
+# Lokale Sicherheits- und Design-Audits (nicht veröffentlichen)
+audits/

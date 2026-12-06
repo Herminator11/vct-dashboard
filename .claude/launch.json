@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev"], "port": 3000 },
+    { "name": "vlrggapi", "runtimeExecutable": "vlrggapi/.venv/bin/uvicorn", "runtimeArgs": ["main:app", "--app-dir", "vlrggapi", "--host", "127.0.0.1", "--port", "8000"], "port": 8000 }
+  ]
+}
