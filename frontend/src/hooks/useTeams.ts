@@ -32,7 +32,9 @@ export function useTeams(filter: TeamsFilter) {
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     isLoading: query.isLoading,
-    isError: query.isError,
+    // Fehler beim Nachladen verdeckt keine bereits geladenen Seiten
+    isError: query.isError && !query.data,
+    isFetchNextPageError: query.isFetchNextPageError,
     refetch: query.refetch,
   };
 }

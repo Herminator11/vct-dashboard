@@ -42,7 +42,7 @@ function DayMatches({ day }: { day: Day }) {
         </section>
       )}
       {groups.length === 0 ? (
-        <EmptyState>An diesem Tag spielt niemand.</EmptyState>
+        !truncated && <EmptyState>An diesem Tag spielt niemand.</EmptyState>
       ) : (
         groups.map(({ region, matches }) => {
           const live = matches.filter((m) => m.status === "live").length;

@@ -93,8 +93,8 @@ async function upsertTeams(teams: Iterable<DirectoryTeam>): Promise<void> {
 }
 
 // Lädt alle VCT-Events (upcoming + completed Seite 1) und spiegelt ihre Teams in SQLite.
-// Bei einem Fehler wird abgebrochen, bevor irgendetwas geschrieben wird; geschrieben wird nur
-// am Ende in einer einzigen Transaktion.
+// Ein einzelnes fehlerhaftes Event wird übersprungen. Fehlen die Eventlisten oder scheitern alle
+// Events, wird nichts geschrieben; geschrieben wird nur am Ende in einer einzigen Transaktion.
 export async function refreshTeamDirectory(): Promise<void> {
   const [upcoming, completed] = await Promise.all([
     fetchSegments<UpstreamEvent>("/v2/events?q=upcoming"),
@@ -117,10 +117,17 @@ export async function refreshTeamDirectory(): Promise<void> {
   for (const team of VCT_TEAMS) {
     directory.set(team.id, { ...partnerRow(team), logo: directory.get(team.id)?.logo ?? null });
   }
+  let failed = 0;
   for (const [index, event] of events.entries()) {
     if (index > 0) await sleep(EVENT_PAUSE_MS);
-    const teams = await fetchSegments<EventTeam>(`/v2/events/teams?event_id=${event.id}`);
-    directory = mergeEventTeams(directory, event.region, teams);
+    try {
+      const teams = await fetchSegments<EventTeam>(`/v2/events/teams?event_id=${event.id}`);
+      directory = mergeEventTeams(directory, event.region, teams);
+    } catch (error) {
+      console.warn(`[teamDirectory] Event ${event.id} übersprungen:`, error);
+      // Scheitern alle, ist der Lauf fehlgeschlagen und nichts wird geschrieben
+      if (++failed === events.length) throw error;
+    }
   }
   await upsertTeams(directory.values());
 }
@@ -129,6 +136,7 @@ export async function refreshTeamDirectory(): Promise<void> {
 const state = globalThis as unknown as {
   teamDirectoryRefresh?: Promise<void> | null;
   teamDirectoryFailedAt?: number;
+  teamDirectorySucceededAt?: number;
 };
 
 // Startet höchstens einen Lauf gleichzeitig und wartet nicht auf ihn
@@ -136,6 +144,8 @@ export function ensureFreshDirectory(): void {
   if (state.teamDirectoryRefresh) return;
   // Nach einem Fehler (z. B. Scraper down) nicht bei jedem Request erneut versuchen
   if (state.teamDirectoryFailedAt && Date.now() - state.teamDirectoryFailedAt < FAILURE_COOLDOWN_MS) return;
+  // Eigener Zeitstempel: ein Lauf, der nur Partner findet, hinterlässt keine Nicht-Partner-Zeile
+  if (state.teamDirectorySucceededAt && Date.now() - state.teamDirectorySucceededAt < MAX_AGE_MS) return;
   state.teamDirectoryRefresh = (async () => {
     // Nur Nicht-Partner zählen: der Partner-Seed der Route setzt updatedAt, ohne dass ein Lauf stattfand
     const latest = await prisma.team.aggregate({ _max: { updatedAt: true }, where: { isPartner: false } });
@@ -143,6 +153,7 @@ export function ensureFreshDirectory(): void {
     if (updatedAt && Date.now() - updatedAt.getTime() < MAX_AGE_MS) return;
     const started = Date.now();
     await refreshTeamDirectory();
+    state.teamDirectorySucceededAt = Date.now();
     console.info(`[teamDirectory] Verzeichnis aktualisiert in ${Math.round((Date.now() - started) / 1000)} s`);
   })()
     .catch((error) => {
@@ -154,10 +165,10 @@ export function ensureFreshDirectory(): void {
     });
 }
 
-// Für API-Routen: leere Tabelle sofort mit Partnern füllen (48 INSERTs), damit schon die erste
-// Antwort Teams verlinken kann; der volle Refresh läuft im Hintergrund und wird nie abgewartet
+// Für API-Routen: fehlende Partner sofort anlegen, damit schon die erste Antwort Teams
+// verlinken kann; der volle Refresh läuft im Hintergrund und wird nie abgewartet
 export async function prepareDirectory(): Promise<void> {
-  if ((await prisma.team.count()) === 0) await seedPartners();
+  await seedPartners();
   ensureFreshDirectory();
 }
 

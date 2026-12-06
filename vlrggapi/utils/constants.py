@@ -15,6 +15,11 @@ VLR_NEWS_URL = f"{VLR_BASE_URL}/news"
 # when the offset could not be calibrated from the upcoming page (see
 # utils.html_parsers.calibrate_display_offset). Empty = no fallback.
 VLR_DISPLAY_TIMEZONE = os.environ.get("VLR_DISPLAY_TIMEZONE", "")
+# Last calibrated offset, kept across restarts
+VLR_OFFSET_CACHE_FILE = os.environ.get(
+    "VLR_OFFSET_CACHE_FILE",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".display_offset.json"),
+)
 
 # Rate limiting
 RATE_LIMIT = "600/minute"

@@ -32,7 +32,7 @@ describe("collectMatches", () => {
     expect(truncated).toBe(false);
   });
 
-  it("stops paging when a page has no timestamps", async () => {
+  it("stops paging and reports truncation when a page has no timestamps", async () => {
     let calls = 0;
     const fetchPage = async () => {
       calls++;
@@ -40,6 +40,6 @@ describe("collectMatches", () => {
     };
     const { truncated } = await collectMatches("upcoming", from, to, index, fetchPage);
     expect(calls).toBe(1);
-    expect(truncated).toBe(false);
+    expect(truncated).toBe(true);
   });
 });

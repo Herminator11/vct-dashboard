@@ -15,7 +15,8 @@ export function SearchBar() {
   const router = useRouter();
   const { searchQuery, setSearchQuery, teams, active, isLoadingSearch, isError, refetch } = useSearch();
   const needle = searchQuery.trim().toLowerCase();
-  const { events: allEvents } = useEvents();
+  const { events: allEvents, isLoadingEvents, isError: isEventsError, refetch: refetchEvents } = useEvents();
+  const eventsFailed = isEventsError && allEvents.length === 0;
   const events = allEvents.filter((event) => `${event.name} ${event.region}`.toLowerCase().includes(needle));
 
   useEffect(() => {
@@ -48,14 +49,20 @@ export function SearchBar() {
         <Command shouldFilter={false} label="Teams oder Events suchen">
           <CommandInput placeholder="Teams oder Events suchen …" value={searchQuery} onValueChange={setSearchQuery} />
           <CommandList className="max-h-[60vh]">
-            {isLoadingSearch && <div role="status" className="py-4 text-center text-sm text-muted-foreground">Suche läuft …</div>}
+            {(isLoadingSearch || isLoadingEvents) && <div role="status" className="py-4 text-center text-sm text-muted-foreground">Suche läuft …</div>}
             {isError && (
               <div role="alert" className="flex flex-col items-center gap-2 py-4 text-sm">
                 <p>Die Teams konnten nicht geladen werden.</p>
                 <Button variant="outline" size="sm" onClick={() => refetch()}>Erneut versuchen</Button>
               </div>
             )}
-            {!isLoadingSearch && !isError && events.length === 0 && teams.length === 0 && <CommandEmpty>Keine Treffer.</CommandEmpty>}
+            {eventsFailed && (
+              <div role="alert" className="flex flex-col items-center gap-2 py-4 text-sm">
+                <p>Die Events konnten nicht geladen werden.</p>
+                <Button variant="outline" size="sm" onClick={() => refetchEvents()}>Erneut versuchen</Button>
+              </div>
+            )}
+            {!isLoadingSearch && !isLoadingEvents && !isError && !eventsFailed && events.length === 0 && teams.length === 0 && <CommandEmpty>Keine Treffer.</CommandEmpty>}
             {events.length > 0 && (
               <CommandGroup heading="Events">
                 {events.map((event) => (

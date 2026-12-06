@@ -1,6 +1,6 @@
 import type { Region } from "../types";
 
-// Nur Haupt-VCT-Events; Game Changers und Challengers-Ligen zählen nicht
+// Nur Haupt-VCT-Events: das Präfix "VCT 20" schließt Challengers-Ligen aus, Game Changers wird extra gefiltert
 export const isVctEvent = (title: string): boolean =>
   /^VCT 20/.test(title) && !/game\s*changers/i.test(title);
 

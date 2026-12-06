@@ -1,15 +1,17 @@
 """
 Common HTML parsing utilities for VLR.GG scrapers
 """
+import json
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from utils.constants import VLR_DISPLAY_TIMEZONE
+from utils.constants import VLR_DISPLAY_TIMEZONE, VLR_OFFSET_CACHE_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -205,11 +207,36 @@ def get_display_offset() -> Optional[tuple[timedelta, datetime]]:
 def set_display_offset(offset: timedelta, measured_at: Optional[datetime] = None) -> None:
     global _display_offset
     _display_offset = (offset, measured_at or datetime.now(timezone.utc))
+    # Kept on disk so a restart during a period without countdowns still has an offset
+    try:
+        Path(VLR_OFFSET_CACHE_FILE).write_text(json.dumps(
+            {"seconds": offset.total_seconds(), "measured_at": _display_offset[1].isoformat()}
+        ))
+    except OSError as e:
+        logger.warning("Could not store display offset: %s", e)
+
+
+def restore_display_offset() -> None:
+    """Load the last stored offset. Its old measured_at keeps it due for recalibration."""
+    global _display_offset
+    try:
+        data = json.loads(Path(VLR_OFFSET_CACHE_FILE).read_text())
+        _display_offset = (
+            timedelta(seconds=data["seconds"]),
+            datetime.fromisoformat(data["measured_at"]),
+        )
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        logger.warning("Ignoring stored display offset: %s", e)
 
 
 def reset_display_offset() -> None:
     global _display_offset
     _display_offset = None
+
+
+restore_display_offset()
 
 
 def clean_date_label(text: str) -> str:

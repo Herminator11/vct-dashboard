@@ -13,7 +13,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("./prisma", () => ({ prisma: db, default: db }));
 
-import { mergeEventTeams, refreshTeamDirectory, seedPartners } from "./teamDirectory";
+import { ensureFreshDirectory, mergeEventTeams, refreshTeamDirectory, seedPartners } from "./teamDirectory";
 
 const LOGO = "https://owcdn.net/img/team.png";
 
@@ -115,7 +115,7 @@ describe("refreshTeamDirectory", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
-  it("writes nothing when an event's team list fails midway", async () => {
+  it("writes nothing when every event's team list fails", async () => {
     const ok = (segments: unknown[]) => ({ ok: true, status: 200, json: async () => ({ data: { segments } }) });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.includes("q=upcoming")) return ok([{ id: "1", title: "VCT 2027: EMEA Kickoff" }]);
@@ -126,5 +126,38 @@ describe("refreshTeamDirectory", () => {
     await expect(refreshTeamDirectory()).rejects.toThrow("HTTP 500");
     expect(db.team.upsert).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("skips a failing event and writes the rest", async () => {
+    const ok = (segments: unknown[]) => ({ ok: true, status: 200, json: async () => ({ data: { segments } }) });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("q=upcoming")) {
+        return ok([{ id: "1", title: "VCT 2027: EMEA Kickoff" }, { id: "2", title: "VCT 2027: China Kickoff" }]);
+      }
+      if (url.includes("q=completed")) return ok([]);
+      if (url.endsWith("event_id=1")) return { ok: false, status: 500, json: async () => ({}) };
+      return ok([{ id: "99999", name: "Open Team", logo: null }]);
+    }));
+    db.team.findMany.mockResolvedValue([]);
+    await refreshTeamDirectory();
+    expect(db.team.upsert.mock.calls.some(([args]) => args.where.id === "99999")).toBe(true);
+    expect(db.$transaction).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ensureFreshDirectory", () => {
+  it("does not rerun right after a successful run that found no open teams", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { segments: [] } }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    db.team.aggregate.mockResolvedValue({ _max: { updatedAt: null } });
+    db.team.findMany.mockResolvedValue([]);
+    const state = globalThis as unknown as { teamDirectoryRefresh?: Promise<void> | null };
+    ensureFreshDirectory();
+    await state.teamDirectoryRefresh;
+    const calls = fetchMock.mock.calls.length;
+    ensureFreshDirectory();
+    await state.teamDirectoryRefresh;
+    expect(calls).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 });

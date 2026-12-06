@@ -18,7 +18,7 @@ export function TeamsView() {
   const [region, setRegion] = useState<(typeof REGIONS)[number]>("Alle");
   const [partnerOnly, setPartnerOnly] = useState(false);
   const q = useDebounced(input.trim());
-  const { teams, total, directoryReady, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } = useTeams({
+  const { teams, total, directoryReady, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, isLoading, isError, refetch } = useTeams({
     q,
     region: region === "Alle" ? undefined : (region as Region),
     partner: partnerOnly,
@@ -77,7 +77,8 @@ export function TeamsView() {
             }}
           />
           {hasNextPage && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {isFetchNextPageError && <p role="alert" className="text-sm text-link">Weitere Teams konnten nicht geladen werden.</p>}
               <Button variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
                 {isFetchingNextPage ? "Wird geladen …" : "Mehr laden"}
               </Button>

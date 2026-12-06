@@ -2,15 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../components/MatchCard";
 import type { Region } from "../types";
 import { fetchJson } from "../utils/fetchJson";
-import { formatApiRelative, formatDay } from "../utils/format";
+import { formatDay, formatUtcTimestamp } from "../utils/format";
 
 interface RawTeam { name?: string; score?: string | number; id?: string | null; logo?: string | null }
 interface RawMatch {
   match_id?: string;
   status?: string;
   date?: string;
-  time?: string;
-  eta?: string;
+  unix_timestamp?: string;
   event_series?: string;
   team1?: RawTeam;
   team2?: RawTeam;
@@ -39,8 +38,7 @@ export function useMatches(selectedEventId: string | null, region: Region | null
           logo2: m.team2?.logo ?? null,
           score1: m.team1?.score !== undefined ? String(m.team1.score) : "-",
           score2: m.team2?.score !== undefined ? String(m.team2.score) : "-",
-          // Beendete Matches haben keine Uhrzeit in der API
-          time: m.time || formatApiRelative(m.eta || "") || "",
+          time: (m.unix_timestamp && formatUtcTimestamp(m.unix_timestamp)) || "",
           eta: "",
           status,
           series: m.event_series || undefined,

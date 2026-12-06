@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { VctEvent } from "../lib/events";
+import { formatEventDates } from "../utils/format";
 import { TeamLogo } from "./TeamLogo";
 
 export function EventCard({ id, name, status, dates, logo }: VctEvent) {
@@ -10,7 +11,7 @@ export function EventCard({ id, name, status, dates, logo }: VctEvent) {
         <span className="block font-semibold wrap-break-word">{name}</span>
         <span className="block text-sm text-muted-foreground">
           <span className={status === "läuft" ? "font-semibold text-link" : undefined}>{status}</span>
-          {dates && ` · ${dates}`}
+          {dates && ` · ${formatEventDates(dates)}`}
         </span>
       </span>
     </Link>

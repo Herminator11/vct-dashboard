@@ -1,10 +1,18 @@
 import logging
+from datetime import timedelta
 
 from fastapi import HTTPException
 from selectolax.parser import HTMLParser
 
 from utils.http_client import fetch_with_retries, get_http_client
-from utils.constants import VLR_BASE_URL, VLR_EVENTS_URL, CACHE_TTL_EVENTS, CACHE_TTL_EVENT_MATCHES
+from utils.constants import (
+    VLR_BASE_URL,
+    VLR_EVENTS_URL,
+    CACHE_TTL_EVENTS,
+    CACHE_TTL_EVENT_MATCHES,
+    CACHE_TTL_RESULTS,
+    DEFAULT_TIMEOUT,
+)
 from utils.cache_manager import cache_manager
 from utils.error_handling import handle_scraper_errors
 from utils.html_parsers import (
@@ -15,7 +23,11 @@ from utils.html_parsers import (
     normalize_image_url,
     build_full_url,
     parse_href_id_slug,
+    combine_date_and_time,
+    display_offset_is_stale,
+    parse_match_timestamp,
 )
+from .matches import _calibrate_from_upcoming_page, _label_cards
 
 logger = logging.getLogger(__name__)
 
@@ -114,15 +126,17 @@ async def vlr_event_matches(event_id: str):
         status = resp.status_code
 
         matches = []
-        current_date = ""
+        if display_offset_is_stale(timedelta(seconds=CACHE_TTL_RESULTS)):
+            await _calibrate_from_upcoming_page(DEFAULT_TIMEOUT)
 
-        for elem in html.css(".wf-label.mod-large, a.wf-module-item.match-item"):
-            classes = elem.attributes.get("class", "")
+        # Not a comma selector: selectolax groups its matches by selector, not document order
+        selector = "a.wf-module-item.match-item"
+        pairs = _label_cards(html)
+        items = [
+            (date_str, elem) for date_str, card in pairs for elem in card.css(selector)
+        ] if pairs else [("", elem) for elem in html.css(selector)]
 
-            if "wf-label" in classes:
-                current_date = elem.text(strip=True)
-                continue
-
+        for current_date, elem in items:
             href = elem.attributes.get("href", "")
             match_id, _ = parse_href_id_slug(href)
             match_url = build_full_url(href)
@@ -151,6 +165,15 @@ async def vlr_event_matches(event_id: str):
             elif eta_el:
                 match_status = eta_el.text(strip=True)
 
+            # A completed match's .ml-eta is a past duration, not a countdown
+            if "completed" in match_status.lower():
+                time_el = elem.css_first(".match-item-time")
+                unix_timestamp = combine_date_and_time(
+                    current_date, time_el.text().strip() if time_el else ""
+                )
+            else:
+                unix_timestamp = parse_match_timestamp(elem, current_date)
+
             vods = []
             for vod_el in elem.css(".match-item-vod .wf-tag"):
                 vod_text = vod_el.text(strip=True)
@@ -167,6 +190,7 @@ async def vlr_event_matches(event_id: str):
                 "match_id": match_id,
                 "url": match_url,
                 "date": current_date,
+                "unix_timestamp": unix_timestamp,
                 "status": match_status,
                 "note": note,
                 "event_series": event_series,

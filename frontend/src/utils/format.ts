@@ -50,3 +50,19 @@ export function translatePeriod(text: string): string {
     .replace(/present/i, "heute")
     .replace(new RegExp(MONTHS.join("|"), "g"), (month) => GERMAN_MONTHS[MONTHS.indexOf(month)]);
 }
+
+const shortDay = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Event-Zeitraum ohne Jahr: "Sep 15—Oct 3", "Jan 15—18", "Sep 15—TBD"; Unbekanntes bleibt stehen */
+export function formatEventDates(text: string): string {
+  let month = -1;
+  const parts = text.split(/\s*[—–-]\s*/).map((part) => {
+    if (/^tbd$/i.test(part)) return "offen";
+    const match = part.match(/^(?:([A-Za-z]{3})[a-z]*\s*)?(\d{1,2})$/);
+    if (!match) return null;
+    if (match[1]) month = MONTHS.findIndex((name) => name.startsWith(match[1]));
+    // Das Jahr ist beliebig, nur ein Schaltjahr wegen des 29. Februar
+    return month < 0 ? null : shortDay.format(Date.UTC(2028, month, Number(match[2])));
+  });
+  return parts.includes(null) ? text : parts.join(" – ");
+}

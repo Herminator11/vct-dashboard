@@ -83,7 +83,8 @@ export function useDayMatches(day: Day, favoriteIds?: Set<string>) {
     groups: groupByRegion(matches),
     favorites,
     isLoading,
-    isError,
+    // Ein fehlgeschlagener Refetch verdeckt keine bereits geladenen Daten
+    isError: isError && !data,
     refetch,
     // Ohne Antwort nichts behaupten: der Hinweis erscheint erst, wenn die API "nicht bereit" meldet
     directoryReady: data?.directoryReady ?? true,
