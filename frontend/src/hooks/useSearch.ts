@@ -1,30 +1,33 @@
-import { useState, useEffect } from "react";
-import { VCT_TEAMS } from "../constants/teams";
+import { useEffect, useState } from "react";
+import { MIN_QUERY_LENGTH } from "../lib/teamsQuery";
+import { useTeams } from "./useTeams";
 
-export interface SearchResult {
-  type: "team" | "event";
-  id: string;
-  name: string;
-  subtext: string;
-  logo: string;
+/** Entprellt einen Wert, damit nicht jeder Tastendruck eine Anfrage auslöst. */
+export function useDebounced<T>(value: T, delay = 250): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
 }
 
+/** Teamsuche der Kopfzeile über das Teamverzeichnis (Partner und offene Teams). */
 export function useSearch(initialQuery: string = "") {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [isLoadingSearch] = useState(false);
-
-  useEffect(() => {
-    if (searchQuery.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-    const trimmedQuery = searchQuery.trim().toLowerCase();
-    const matchedTeams: SearchResult[] = VCT_TEAMS.filter(t => t.name.toLowerCase().includes(trimmedQuery) || t.tag.toLowerCase().includes(trimmedQuery)).map(t => ({
-      type: "team", id: t.id, name: t.name, subtext: `VCT ${t.region}`, logo: t.name
-    }));
-    setResults(matchedTeams);
-  }, [searchQuery]);
-
-  return { searchQuery, setSearchQuery, results, isLoadingSearch };
+  const trimmed = searchQuery.trim();
+  const debounced = useDebounced(trimmed);
+  const active = debounced.length >= MIN_QUERY_LENGTH;
+  const { teams, isLoading, isError, refetch } = useTeams({ q: active ? debounced : "" });
+  // Ohne Suchbegriff liefert die API die ganze Liste; die Kopfzeile zeigt dann nichts
+  return {
+    searchQuery,
+    setSearchQuery,
+    active,
+    teams: active ? teams : [],
+    // Solange der entprellte Begriff dem Eingabewert hinterherhinkt, gilt das als Laden
+    isLoadingSearch: trimmed.length >= MIN_QUERY_LENGTH && (debounced !== trimmed || isLoading),
+    isError: active && isError,
+    refetch,
+  };
 }

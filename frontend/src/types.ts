@@ -1,3 +1,13 @@
+export type Region = "Americas" | "EMEA" | "Pacific" | "China" | "International";
+export interface DirectoryTeam { id: string; name: string; logo: string | null; region: Region; isPartner: boolean }
+export interface MatchTeam { name: string; id: string | null; logo: string | null }
+export interface DayMatch {
+  id: string; team1: MatchTeam; team2: MatchTeam;
+  score1: string | null; score2: string | null;
+  status: "upcoming" | "live" | "completed";
+  startsAt: string | null; event: string; series: string; region: Region;
+}
+
 // Roster Member
 export interface RosterMember {
   id: string;
@@ -79,14 +89,16 @@ export interface MatchProps {
   team2: string;
   team1Id?: string;
   team2Id?: string;
-  logo1: string;
-  logo2: string;
+  logo1: string | null;
+  logo2: string | null;
   score1?: string;
   score2?: string;
   time: string;
   eta: string;
   status: "upcoming" | "live" | "completed" | "unknown";
   date: string;
+  event?: string;
+  series?: string;
 }
 
 export function isPlayer(member: RosterMember): boolean {

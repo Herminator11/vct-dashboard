@@ -1,7 +1,17 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
 import pytest
 import httpx
+from selectolax.parser import HTMLParser
 
-from api.scrapers.matches import vlr_live_score, vlr_upcoming_matches
+from api.scrapers.matches import (
+    _parse_results_page,
+    _parse_upcoming_page,
+    vlr_live_score,
+    vlr_upcoming_matches,
+)
+from utils.html_parsers import calibrate_display_offset, get_display_offset, parse_match_timestamp, set_display_offset
 from utils.cache_manager import cache_manager
 
 
@@ -206,3 +216,204 @@ async def test_vlr_live_score_limits_concurrent_detail_fetches_and_falls_back_on
     assert timed_out_segment["current_map"] == "Unknown"
     assert timed_out_segment["map_number"] == "Unknown"
     cache_manager.clear_all()
+
+
+def _results_html():
+    return HTMLParser((Path(__file__).parent / "fixtures" / "results_page.html").read_text())
+
+
+def test_results_page_includes_timestamp_event_and_series():
+    # The page labels are rendered in the requester's zone; use the cached offset (+9h).
+    set_display_offset(timedelta(hours=9))
+
+    results = _parse_results_page(_results_html(), 1)
+
+    assert len(results) == 2
+    first = results[0]
+    # 10:30 AM on Thu, December 3, 2026 at UTC+9
+    assert first["unix_timestamp"] == "2026-12-03 01:30:00"
+    assert first["match_event"] == "VCT 2027: America Kickoff - North America Qualifier Playoffs"
+    assert first["match_series"] == "Playoffs \u2013Lower Round 1"
+    # existing fields unchanged
+    assert first["team1"] == "Wildcard"
+    assert first["score1"] == "0"
+    assert first["team2"] == "Shopify Rebellion Black"
+    assert first["score2"] == "2"
+    assert first["tournament_name"] == "VCT 2027: America Kickoff - North America Qualifier Playoffs"
+    assert first["round_info"] == "Playoffs -Lower Round 1"
+    assert first["time_completed"] == "3h 32m ago"
+    # second item: same date label, its own time (8:00 PM)
+    assert results[1]["unix_timestamp"] == "2026-12-03 11:00:00"
+
+
+def test_results_page_uses_the_date_label_above_each_item():
+    # selectolax returns comma-selector matches grouped by selector, not in document order
+    set_display_offset(timedelta(hours=9))
+    html = (Path(__file__).parent / "fixtures" / "results_page.html").read_text()
+    second = '<a href="/796766/'
+    html = html.replace(
+        second,
+        '</div><div class="wf-label mod-large">Wed, December 2, 2026</div><div class="wf-card">' + second,
+    )
+
+    results = _parse_results_page(HTMLParser(html), 1)
+
+    assert [r["unix_timestamp"] for r in results] == ["2026-12-03 01:30:00", "2026-12-02 11:00:00"]
+
+
+def test_results_page_without_offset_or_fallback_zone_gives_empty_timestamp():
+    results = _parse_results_page(_results_html(), 1)
+    assert [r["unix_timestamp"] for r in results] == ["", ""]
+
+
+def test_results_page_uses_env_fallback_zone_when_not_calibrated(monkeypatch):
+    monkeypatch.setattr("utils.html_parsers.VLR_DISPLAY_TIMEZONE", "Asia/Seoul")
+    results = _parse_results_page(_results_html(), 1)
+    assert results[0]["unix_timestamp"] == "2026-12-03 01:30:00"
+
+
+def _upcoming_item(time_text, eta, href="/1"):
+    return (
+        f'<a href="{href}" class="wf-module-item match-item">'
+        f'<div class="match-item-time">{time_text}</div>'
+        '<div class="match-item-vs"><div class="match-item-vs-team"><div class="match-item-vs-team-name">A</div></div>'
+        '<div class="match-item-vs-team"><div class="match-item-vs-team-name">B</div></div></div>'
+        f'<div class="match-item-eta"><div class="ml mod-upcoming"><div class="ml-eta">{eta}</div></div></div>'
+        '</a>'
+    )
+
+
+def _upcoming_html(items):
+    return HTMLParser(
+        '<html><div class="wf-label mod-large">Thu, December 3, 2026 <span class="wf-tag">Today</span></div>'
+        '<div class="wf-card">' + "".join(items) + "</div></html>"
+    )
+
+
+def test_upcoming_page_calibrates_offset_and_uses_label_time(monkeypatch):
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    # 05:04Z + 1h 56m = 07:00Z; label 4:00 PM => +9h. Second: 05:04Z + 3h 56m = 09:00Z; 6:00 PM.
+    html = _upcoming_html([_upcoming_item("4:00 PM", "1h 56m"), _upcoming_item("6:00 PM", "3h 56m")])
+    monkeypatch.setattr("utils.html_parsers.datetime", _FrozenDatetime(now))
+
+    results = _parse_upcoming_page(html, 1)
+
+    assert get_display_offset()[0] == timedelta(hours=9)
+    assert [r["unix_timestamp"] for r in results] == ["2026-12-03 07:00:00", "2026-12-03 09:00:00"]
+
+
+class _FrozenDatetime:
+    """Stand-in for the datetime class in utils.html_parsers with a fixed now()."""
+
+    def __init__(self, now):
+        self._now = now
+
+    def now(self, tz=None):
+        return self._now.astimezone(tz) if tz else self._now
+
+    def __getattr__(self, name):
+        return getattr(datetime, name)
+
+    def __call__(self, *args, **kwargs):
+        return datetime(*args, **kwargs)
+
+
+def test_calibrate_half_hour_zone_with_today_label():
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    # India +5:30: 05:04Z + 2h 56m = 08:00Z = 1:30 PM local
+    entries = [("Thu, December 3, 2026 \n Today", "1:30 PM", "2h 56m")]
+    assert calibrate_display_offset(entries, now) == timedelta(hours=5, minutes=30)
+
+
+def test_calibrate_ignores_far_and_unusable_items_and_takes_median():
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    entries = [
+        ("Thu, December 3, 2026", "4:00 PM", "1h 56m"),   # +9h
+        ("Thu, December 3, 2026", "6:00 PM", "3h 56m"),   # +9h
+        ("Thu, December 3, 2026", "11:00 PM", "7h 56m"),  # +10h outlier
+        ("Fri, December 4, 2026", "4:00 PM", "1d 9h"),    # >= 1 day: ignored
+        ("Thu, December 3, 2026", "TBD", "1h"),           # no time: ignored
+        ("Thu, December 3, 2026", "4:00 PM", "LIVE"),     # no countdown: ignored
+    ]
+    assert calibrate_display_offset(entries, now) == timedelta(hours=9)
+    assert calibrate_display_offset(entries[3:], now) is None
+
+
+def test_upcoming_page_without_usable_items_keeps_no_offset():
+    html = _upcoming_html([_upcoming_item("TBD", "LIVE")])
+    _parse_upcoming_page(html, 1)
+    assert get_display_offset() is None
+
+
+@pytest.mark.anyio
+async def test_results_bootstrap_calibrates_from_matches_page(monkeypatch):
+    from api.scrapers.matches import _calibrate_from_upcoming_page
+
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    page = (
+        '<html><div class="wf-label mod-large">Thu, December 3, 2026\n<span>Today</span></div>'
+        '<div class="wf-card">' + _upcoming_item("4:00 PM", "1h 56m") + "</div></html>"
+    )
+    requested = []
+
+    async def fake_fetch(url, **kwargs):
+        requested.append(url)
+        return FakeResponse(200, page)
+
+    monkeypatch.setattr("api.scrapers.matches.fetch_with_retries", fake_fetch)
+    monkeypatch.setattr("api.scrapers.matches.get_http_client", lambda: None)
+    monkeypatch.setattr("utils.html_parsers.datetime", _FrozenDatetime(now))
+
+    await _calibrate_from_upcoming_page(30)
+
+    assert requested == ["https://www.vlr.gg/matches"]
+    assert get_display_offset()[0] == timedelta(hours=9)
+
+
+def test_parse_match_timestamp_prefers_label_over_eta():
+    set_display_offset(timedelta(hours=9))
+    # eta "2h" is deliberately inconsistent with the 4:00 PM label: label must win
+    item = _upcoming_html([_upcoming_item("4:00 PM", "2h")]).css_first("a.wf-module-item")
+    assert parse_match_timestamp(item, "Thu, December 3, 2026 Today") == "2026-12-03 07:00:00"
+
+
+def test_parse_match_timestamp_falls_back_to_eta_without_offset(monkeypatch):
+    now = datetime(2026, 12, 3, 5, 4, tzinfo=timezone.utc)
+    monkeypatch.setattr("utils.html_parsers.datetime", _FrozenDatetime(now))
+    item = _upcoming_html([_upcoming_item("4:00 PM", "2h")]).css_first("a.wf-module-item")
+    assert parse_match_timestamp(item, "Thu, December 3, 2026") == "2026-12-03 07:04:00"
+
+
+def test_invalid_env_timezone_does_not_drop_items(monkeypatch):
+    monkeypatch.setattr("utils.html_parsers.VLR_DISPLAY_TIMEZONE", "Not/AZone")
+    results = _parse_results_page(_results_html(), 1)
+    assert len(results) == 2
+    assert [r["unix_timestamp"] for r in results] == ["", ""]
+    upcoming = _parse_upcoming_page(_upcoming_html([_upcoming_item("TBD", "5h")]), 1)
+    assert len(upcoming) == 1
+
+
+@pytest.mark.anyio
+async def test_results_remeasure_offset_when_older_than_results_ttl(monkeypatch):
+    from api.scrapers import matches
+    from utils.constants import CACHE_TTL_RESULTS
+
+    calls = []
+
+    async def fake_calibrate(timeout):
+        calls.append(timeout)
+
+    async def fake_scrape(**kwargs):
+        return []
+
+    monkeypatch.setattr(matches, "_calibrate_from_upcoming_page", fake_calibrate)
+    monkeypatch.setattr(matches, "scrape_multiple_pages", fake_scrape)
+
+    fresh = datetime.now(timezone.utc)
+    stale = fresh - timedelta(seconds=CACHE_TTL_RESULTS + 5)
+    for measured_at, expected_calls in ((fresh, 0), (stale, 1)):
+        cache_manager.clear_all()
+        calls.clear()
+        set_display_offset(timedelta(hours=9), measured_at)
+        await matches.vlr_match_results()
+        assert len(calls) == expected_calls

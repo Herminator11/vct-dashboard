@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MatchProps } from "../components/MatchCard";
-import { getTeamLogoPath } from "../utils/teamLogo";
+import { resolveLogo } from "../utils/teamLogo";
+import { normalizeLogo } from "../lib/vct";
+import { formatRelative } from "../utils/format";
 
 interface VlrTeamObj {
   name?: string;
@@ -25,8 +27,9 @@ interface VlrApiMatch {
 }
 
 export function useTeamDetails(selectedTeamId: string | null) {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["team", selectedTeamId],
+    retry: 1,
 
     queryFn: async () => {
       if (!selectedTeamId) throw new Error("Keine Team ID vorhanden");
@@ -41,14 +44,15 @@ export function useTeamDetails(selectedTeamId: string | null) {
 
       const detailsJson = await detailsRes.json();
       const matchesJson = await matchesRes.json();
-      console.log("Team Details vom Server:", detailsJson);
-      console.log("Matches vom Server:", matchesJson);
+      if (detailsJson.error || matchesJson.error || !detailsJson.data?.segments?.length) {
+        throw new Error("Fehlerantwort der API");
+      }
       const segments = detailsJson.data?.segments || [];
       const teamData = segments.length > 0 ? segments[0] : {};
 
       const info = {
         name: teamData.name || "Unbekanntes Team",
-        logo: teamData.logo || undefined,
+        logo: resolveLogo({ name: teamData.name || "", logo: normalizeLogo(teamData.logo) }, teamData.name || "") || undefined,
       };
 
       const roster = teamData.roster || [];
@@ -75,36 +79,26 @@ export function useTeamDetails(selectedTeamId: string | null) {
           );
           const parsedDate = rawDate ? new Date(rawDate) : null;
 
-          let relativeTime = m.date || "Unbekannt";
-          if (parsedDate && !isNaN(parsedDate.getTime())) {
-            const diffMs = Date.now() - parsedDate.getTime();
-            const diffMinutes = Math.floor(Math.abs(diffMs) / 1000 / 60);
-            const diffHours = Math.floor(diffMinutes / 60);
-            const diffDays = Math.floor(diffHours / 24);
-
-            if (diffMinutes < 1) {
-              relativeTime = "Gerade eben";
-            } else {
-              const amount =
-                diffDays >= 1
-                  ? `${diffDays}d`
-                  : diffHours >= 1
-                    ? `${diffHours}h`
-                    : `${diffMinutes}m`;
-              // Negative Differenz = Match liegt in der Zukunft
-              relativeTime = diffMs < 0 ? `in ${amount}` : `${amount} ago`;
-            }
-          }
+          const time =
+            parsedDate && !isNaN(parsedDate.getTime())
+              ? formatRelative(parsedDate.getTime() - Date.now())
+              : m.date || "";
 
           return {
             id: m.match_id || String(i),
             team1: t1Name,
             team2: t2Name,
-            logo1: getTeamLogoPath(t1Name),
-            logo2: getTeamLogoPath(t2Name),
+            logo1: resolveLogo(
+              typeof m.team1 === "object" && m.team1 ? { name: t1Name, logo: normalizeLogo(m.team1.logo) } : null,
+              t1Name,
+            ),
+            logo2: resolveLogo(
+              typeof m.team2 === "object" && m.team2 ? { name: t2Name, logo: normalizeLogo(m.team2.logo) } : null,
+              t2Name,
+            ),
             score1: isCompleted ? scores[0].trim() : "-",
             score2: isCompleted ? scores[1].trim() : "-",
-            time: relativeTime,
+            time,
             eta: "",
             status: m.result || isCompleted ? "completed" : "upcoming",
             date: m.event || "VCT",
@@ -129,5 +123,6 @@ export function useTeamDetails(selectedTeamId: string | null) {
     teamUpcoming: data?.upcoming || [],
     isLoadingTeamDetail: isLoading,
     isError: isError,
+    refetch,
   };
 }

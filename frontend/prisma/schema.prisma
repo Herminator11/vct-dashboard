@@ -25,9 +25,23 @@ model User {
 model FavoriteTeam {
   id        String   @id @default(cuid())
   teamId    String
+  teamName  String   @default("")
   createdAt DateTime @default(now())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, teamId])
+}
+
+model Team {
+  id             String   @id // vlr-Team-ID
+  name           String
+  normalizedName String
+  logo           String?
+  region         String // Region-Wert
+  isPartner      Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+
+  @@index([normalizedName])
+  @@index([region])
 }

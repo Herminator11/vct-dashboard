@@ -21,3 +21,9 @@ dist/
 
 # Datenbank
 *.db
+
+# Zuletzt gemessener Zeitversatz des Scrapers
+vlrggapi/.display_offset.json
+
+# Lokale Sicherheits- und Design-Audits (nicht veröffentlichen)
+audits/

@@ -1,6 +1,7 @@
 """
 Configuration constants for VLR.GG API
 """
+import os
 
 # Base URLs
 VLR_BASE_URL = "https://www.vlr.gg"
@@ -9,6 +10,16 @@ VLR_MATCHES_URL = f"{VLR_BASE_URL}/matches"
 VLR_RANKINGS_URL = f"{VLR_BASE_URL}/rankings"
 VLR_STATS_URL = f"{VLR_BASE_URL}/stats"
 VLR_NEWS_URL = f"{VLR_BASE_URL}/news"
+
+# Fallback zone for the date labels / .match-item-time on vlr.gg list pages, used only
+# when the offset could not be calibrated from the upcoming page (see
+# utils.html_parsers.calibrate_display_offset). Empty = no fallback.
+VLR_DISPLAY_TIMEZONE = os.environ.get("VLR_DISPLAY_TIMEZONE", "")
+# Last calibrated offset, kept across restarts
+VLR_OFFSET_CACHE_FILE = os.environ.get(
+    "VLR_OFFSET_CACHE_FILE",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".display_offset.json"),
+)
 
 # Rate limiting
 RATE_LIMIT = "600/minute"
@@ -42,7 +53,7 @@ LIVE_DETAIL_FETCH_TIMEOUT = 10
 # Cache TTLs (seconds)
 CACHE_TTL_LIVE = 30
 CACHE_TTL_UPCOMING = 300
-CACHE_TTL_RESULTS = 3600
+CACHE_TTL_RESULTS = 300
 CACHE_TTL_NEWS = 600
 CACHE_TTL_STATS = 1800
 CACHE_TTL_RANKINGS = 3600

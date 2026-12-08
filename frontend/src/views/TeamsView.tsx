@@ -1,44 +1,91 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { getTeamLogoPath } from "../utils/teamLogo";
-import { VCT_TEAMS } from "../constants/teams";
+import { StarIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TeamGrid } from "../components/TeamGrid";
+import { BlockSkeleton, EmptyState, ErrorState } from "../components/States";
+import { useDebounced } from "../hooks/useSearch";
+import { useFavorites } from "../hooks/useFavorites";
+import { useTeams } from "../hooks/useTeams";
+import type { Region } from "../types";
+
+const REGIONS = ["Alle", "Americas", "EMEA", "Pacific", "China"] as const;
 
 export function TeamsView() {
-  const router = useRouter();
-  const [activeFilter, setActiveFilter] = useState<string>("Alle Teams");
-  const regions = ["Alle Teams", "Americas", "EMEA", "Pacific", "China"];
+  const [input, setInput] = useState("");
+  const [region, setRegion] = useState<(typeof REGIONS)[number]>("Alle");
+  const [partnerOnly, setPartnerOnly] = useState(false);
+  const q = useDebounced(input.trim());
+  const { teams, total, directoryReady, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError, isLoading, isError, refetch } = useTeams({
+    q,
+    region: region === "Alle" ? undefined : (region as Region),
+    partner: partnerOnly,
+  });
 
-  const filteredTeams = activeFilter === "Alle Teams" ? VCT_TEAMS : VCT_TEAMS.filter(team => team.region === activeFilter);
+  const { ids, pendingIds, toggle } = useFavorites();
 
   return (
-    <div className="animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
-        <div className="text-center md:text-left">
-          <h2 className="text-4xl font-black text-gray-900 dark:text-white tracking-tight mb-2">VCT Teams</h2>
-          <p className="text-gray-500 dark:text-gray-400">Wähle dein Lieblingsteam für detaillierte Roster und Stats.</p>
+    <>
+      <h1 className="mb-4 text-2xl font-semibold">Teams</h1>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-72">
+          <label htmlFor="team-search" className="mb-1 block text-sm font-semibold">Team suchen</label>
+          <Input id="team-search" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Teamname eingeben" autoComplete="off" />
         </div>
-        <div className="flex flex-wrap justify-center gap-2 bg-white dark:bg-gray-900 p-1.5 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
-          {regions.map(region => (
-            <button key={region} onClick={() => setActiveFilter(region)} className={`px-5 py-2 rounded-xl font-bold text-sm transition-all ${activeFilter === region ? "bg-red-500 text-white shadow-md" : "text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800"}`}>
-              {region}
-            </button>
-          ))}
+        <div role="group" aria-label="Teamauswahl" className="flex gap-2">
+          <Button variant={partnerOnly ? "outline" : "default"} aria-pressed={!partnerOnly} onClick={() => setPartnerOnly(false)}>Alle Teams</Button>
+          <Button variant={partnerOnly ? "default" : "outline"} aria-pressed={partnerOnly} onClick={() => setPartnerOnly(true)}>Nur Partner</Button>
         </div>
       </div>
+      <Tabs value={region} onValueChange={(value) => setRegion(value as (typeof REGIONS)[number])} className="mb-4 gap-4">
+        <TabsList className="max-w-full flex-wrap h-auto!">
+          {REGIONS.map((r) => <TabsTrigger key={r} value={r}>{r}</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-        {filteredTeams.map((team) => (
-          <button key={team.id} onClick={() => router.push(`/teams/${team.id}`)} className="group flex flex-col items-center p-6 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl hover:border-red-500 dark:hover:border-red-500 hover:shadow-xl hover:shadow-red-500/10 transition-all duration-300 transform hover:-translate-y-1">
-            <div className="w-24 h-24 mb-6 relative flex items-center justify-center">
-              <img src={getTeamLogoPath(team.name)} alt={team.name} className="max-w-full max-h-full object-contain drop-shadow-sm group-hover:scale-110 transition-transform duration-300" />
+      {!directoryReady && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">Das Teamverzeichnis wird noch aufgebaut. Die Liste kann unvollständig sein.</p>
+      )}
+      {isLoading ? (
+        <BlockSkeleton className="h-40" />
+      ) : isError ? (
+        <ErrorState message="Die Teams konnten nicht geladen werden." onRetry={() => refetch()} />
+      ) : teams.length === 0 ? (
+        <EmptyState>Keine Teams gefunden.</EmptyState>
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">{teams.length} von {total} Teams</p>
+          <TeamGrid
+            teams={teams}
+            renderAction={(team) => {
+              const isFavorite = ids.has(team.id);
+              return (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-2 top-1/2 -translate-y-1/2"
+                  aria-pressed={isFavorite}
+                  disabled={pendingIds.has(team.id)}
+                  aria-label={`${team.name} als Favorit ${isFavorite ? "entfernen" : "speichern"}`}
+                  onClick={() => toggle(team.id)}
+                >
+                  <StarIcon className={isFavorite ? "fill-current text-link" : undefined} />
+                </Button>
+              );
+            }}
+          />
+          {hasNextPage && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {isFetchNextPageError && <p role="alert" className="text-sm text-link">Weitere Teams konnten nicht geladen werden.</p>}
+              <Button variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+                {isFetchingNextPage ? "Wird geladen …" : "Mehr laden"}
+              </Button>
             </div>
-            <h3 className="text-lg font-black text-gray-900 dark:text-white text-center leading-tight mb-1 group-hover:text-red-500 transition-colors">{team.name}</h3>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">{team.region}</span>
-          </button>
-        ))}
-      </div>
-      {filteredTeams.length === 0 && <div className="text-center py-20 bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800"><p className="text-gray-500 dark:text-gray-400 font-medium">Keine Teams in dieser Region gefunden.</p></div>}
-    </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
